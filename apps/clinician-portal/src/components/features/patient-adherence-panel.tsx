@@ -183,14 +183,14 @@ function DailyResponses({ patient }: { patient: PatientDeepDive }) {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <caption className="px-5 pb-3 pt-3 text-left text-xs text-muted">
-            Dates use UTC, matching the existing reporting API. Non-completed
+            Dates use the patient&apos;s time zone ({patient.timezone ?? "UTC"}). Non-completed
             responses may include barriers; they are not automatically missed
             doses.
           </caption>
           <thead className="border-y border-line-strong bg-surface-2">
             <tr>
               {[
-                "Date (UTC)",
+                "Date",
                 "Completed",
                 "Other responses",
                 "Total recorded",
@@ -327,8 +327,8 @@ export function PatientAdherencePanel({
             30-day recorded completion trend
           </h3>
           <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.06em] text-muted">
-            UTC daily buckets · gaps mean no responses · dots show days with
-            records
+            Daily buckets in {patient.timezone ?? "UTC"} · gaps mean no responses · dots
+            show days with records
           </p>
         </div>
         <div className="px-3 pb-4 pt-4 sm:px-5">

@@ -20,6 +20,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from postgrest.exceptions import APIError
 from supabase import Client
@@ -1041,7 +1042,9 @@ class ClinicianService:
         for med in medications:
             med["reminder_schedule"] = reminder_map.get(("medication", str(med["id"])))
 
-        adherence_series = await self._build_adherence_series(patient_id, activities)
+        adherence_series = await self._build_adherence_series(
+            patient_id, activities, str(patient.get("timezone") or "UTC")
+        )
         barriers_res = await self._execute(
             self.db.table("adherence_logs")
             .select("target_type, target_id, barrier_code, notes, logged_at")
@@ -1555,10 +1558,19 @@ class ClinicianService:
         return len(links.keep(cast(list[dict[str, Any]], result.data or []), "medwatch_draft"))
 
     async def _build_adherence_series(
-        self, patient_id: UUID, activities: ActivityScope
+        self, patient_id: UUID, activities: ActivityScope, timezone_name: str = "UTC"
     ) -> list[dict[str, Any]]:
-        """Build a 30-day daily adherence series for Recharts LineChart."""
-        cutoff = (datetime.now(UTC) - timedelta(days=30)).isoformat()
+        """Build a 30-day daily adherence series, bucketed by the patient's local day."""
+        try:
+            zone = ZoneInfo(timezone_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            zone = ZoneInfo("UTC")
+        today = datetime.now(zone).date()
+        cutoff = (
+            datetime.combine(today - timedelta(days=29), datetime.min.time(), tzinfo=zone)
+            .astimezone(UTC)
+            .isoformat()
+        )
         logs = await self._execute(
             self.db.table("adherence_logs")
             .select("status, target_type, target_id, logged_at")
@@ -1572,8 +1584,13 @@ class ClinicianService:
         by_date: dict[str, dict[str, int]] = {}
         for log in log_data:
             try:
-                day = log["logged_at"][:10]
-            except (KeyError, TypeError):
+                day = (
+                    datetime.fromisoformat(str(log["logged_at"]).replace("Z", "+00:00"))
+                    .astimezone(zone)
+                    .date()
+                    .isoformat()
+                )
+            except (KeyError, TypeError, ValueError):
                 continue
             if day not in by_date:
                 by_date[day] = {"completed": 0, "total": 0}
@@ -1581,7 +1598,6 @@ class ClinicianService:
             if log.get("status") in {"completed", "taken"}:
                 by_date[day]["completed"] += 1
 
-        today = datetime.now(UTC).date()
         series = []
         for i in range(29, -1, -1):
             day = (today - timedelta(days=i)).isoformat()
