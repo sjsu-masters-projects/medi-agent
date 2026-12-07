@@ -92,6 +92,16 @@ migration fallback: unavailable persistence is reported honestly, and failed vis
 return an error. Keep the retry worker enabled for pending safety alerts. No hosted
 application is implied by local tests or PR approval.
 
+## Conflict reply attribution rollout
+
+`107_conflict_reply_names_replier.sql` replaces one function
+(`reply_care_plan_review_item`) so "The other care team replied" names the care team that
+answered, and repairs earlier replies only where the replier can be identified exactly. It
+is additive, keeps the function's grants, and is safe to re-run. Apply it with explicit
+hosted-target authorization through the [migration guide](../docs/supabase_setup_guide.md);
+no backend or portal release depends on it, and until it is applied new replies keep naming
+the asker.
+
 ## Run
 
 ```bash

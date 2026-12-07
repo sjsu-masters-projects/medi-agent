@@ -13,6 +13,7 @@ import pytest
 from tests.integration.care_team_plan_harness import (
     CLINIC,
     CLINICIAN,
+    MIGRATIONS,
     OTHER,
     OTHER_CLINIC,
     OTHER_TEAM,
@@ -154,6 +155,63 @@ def asked_and_answered(sql):
         f"SELECT id FROM care_plan_review_items WHERE kind='conflict_reply' AND target_care_team_id='{TEAM}'"
     )
     return version, fingerprint, reply
+
+
+def reply_from(sql, reply: str, key: str) -> str:
+    return sql(
+        f"SELECT summary -> 'from' ->> '{key}' FROM care_plan_review_items WHERE id='{reply}'"
+    )
+
+
+def test_a_reply_names_the_care_team_that_answered_not_the_one_that_asked(sql):
+    """F12: the reply item used to copy the asker's name into its sender."""
+    _, fingerprint, reply = asked_and_answered(sql)
+
+    assert reply_from(sql, reply, "care_team_id") == OTHER_TEAM
+    assert reply_from(sql, reply, "clinician_id") == OTHER
+    # The question the clinician asked keeps naming the asker, and the reply keeps its context.
+    asked_from = sql(
+        "SELECT summary -> 'from' ->> 'clinician_id' FROM care_plan_review_items "
+        f"WHERE kind='cross_plan_conflict' AND conflict_fingerprint='{fingerprint}'"
+    )
+    assert asked_from == CLINICIAN
+    assert (
+        sql(
+            f"SELECT summary ? 'ours' AND summary ? 'theirs' FROM care_plan_review_items WHERE id='{reply}'"
+        )
+        == "t"
+    )
+
+
+def test_replies_written_before_the_fix_are_repaired_and_the_repair_repeats_safely(sql):
+    _, _, reply = asked_and_answered(sql)
+    migration = (MIGRATIONS / "107_conflict_reply_names_replier.sql").read_text()
+    # What 085 wrote: the asker (this reply's own recipient team) as the sender.
+    sql(
+        "UPDATE care_plan_review_items SET summary = jsonb_set(summary, '{from}', "
+        f"private.care_team_display('{TEAM}')) WHERE id='{reply}';"
+    )
+    assert reply_from(sql, reply, "care_team_id") == TEAM
+
+    sql(migration)
+    assert reply_from(sql, reply, "care_team_id") == OTHER_TEAM
+    assert reply_from(sql, reply, "clinician_id") == OTHER
+
+    sql(migration)  # re-running changes nothing further
+    assert reply_from(sql, reply, "care_team_id") == OTHER_TEAM
+
+
+def test_a_reply_that_does_not_name_its_own_recipient_is_left_alone_by_the_repair(sql):
+    _, _, reply = asked_and_answered(sql)
+    migration = (MIGRATIONS / "107_conflict_reply_names_replier.sql").read_text()
+    sql(
+        "UPDATE care_plan_review_items SET summary = jsonb_set(summary, '{from}', "
+        f"'{{\"care_team_id\": \"{THIRD}\"}}'::jsonb) WHERE id='{reply}';"
+    )
+
+    sql(migration)
+
+    assert reply_from(sql, reply, "care_team_id") == THIRD
 
 
 def test_accepting_a_reply_closes_it_and_reports_the_blocker_that_remains(sql):
