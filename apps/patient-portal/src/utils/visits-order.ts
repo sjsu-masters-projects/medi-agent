@@ -8,6 +8,34 @@ export function isUpcomingVisit(visit: Appointment, now: number): boolean {
   );
 }
 
+const UNCHOSEN_STATUSES: string[] = [
+  AppointmentStatus.PROPOSED,
+  AppointmentStatus.WITHDRAWN,
+  AppointmentStatus.DECLINED,
+  AppointmentStatus.ALTERNATIVE_REQUESTED,
+  AppointmentStatus.EXPIRED,
+];
+
+/**
+ * An offered time that was withdrawn only because the patient chose another time
+ * of the same offer. It is not a visit of its own, so the patient list omits it.
+ */
+export function isUnchosenOfferTime(
+  visit: Appointment,
+  visits: Appointment[],
+): boolean {
+  return (
+    visit.status === AppointmentStatus.WITHDRAWN &&
+    Boolean(visit.proposalGroupId) &&
+    visits.some(
+      (other) =>
+        other.id !== visit.id &&
+        other.proposalGroupId === visit.proposalGroupId &&
+        !UNCHOSEN_STATUSES.includes(other.status),
+    )
+  );
+}
+
 /** Invalid timestamps remain visible after valid visits, never as upcoming. */
 export function orderVisits(
   visits: Appointment[],

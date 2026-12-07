@@ -24,7 +24,7 @@ import {
   type Locale,
   type Appointment,
 } from "@/types";
-import { isUpcomingVisit, orderVisits } from "@/utils/visits-order";
+import { isUnchosenOfferTime, isUpcomingVisit, orderVisits } from "@/utils/visits-order";
 
 const PROPOSED_STATUSES: string[] = [AppointmentStatus.PROPOSED];
 const UPCOMING_STATUSES: string[] = [
@@ -359,6 +359,7 @@ export default function VisitsPage() {
   const past = orderVisits(
     visits.filter(
       (visit) =>
+        !isUnchosenOfferTime(visit, visits) &&
         !PROPOSED_STATUSES.includes(visit.status) &&
         !isUpcomingVisit(visit, now) &&
         !WAITING_STATUSES.includes(visit.status),
