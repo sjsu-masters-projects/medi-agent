@@ -27,6 +27,13 @@ const en = {
     yes: "Yes", no: "No", productConcern: "I am concerned about a medicine or other product", name: "Product name", strength: "Strength", dose: "Dose", route: "Route",
     indication: "Reason for use", startDate: "Started (your words)", stop: "Stopped (your words)", change: "Changed (your words)",
     states: { answered: "Answered", unknown: "Unknown", declined: "Declined", not_asked: "Not asked", not_applicable: "Not applicable" },
+    steps: ["Your symptom", "How you feel", "Your medicines"], continue: "Continue",
+    needAnswer: "Answer or choose I don’t know / Prefer not to answer",
+    severityHint: (rating: number) => `You wrote: “${rating} out of 10”`,
+    fromList: "From your medication list", otherProduct: "Other medicine or product", noProduct: "No, no medicine concerns me",
+    noneOfThese: "None of these", noneOnList: "None of the medicines on my list",
+    addition: "Anything else, like over-the-counter medicines or supplements?",
+    provenance: { patient_message_confirmed: "From your message · confirmed by you", record_confirmed: "From your medication list · confirmed by you" } as Record<string, string>,
 };
 const es: typeof en = {
     offerPrompt: "¿Quieres que lo anote para tu equipo de atención? Te haré unas preguntas rápidas aquí.", offerYes: "Sí, hagámoslo", offerNo: "Ahora no",
@@ -53,6 +60,13 @@ const es: typeof en = {
     yes: "Sí", no: "No", productConcern: "Me preocupa algún medicamento u otro producto", name: "Nombre del producto", strength: "Concentración", dose: "Dosis", route: "Vía",
     indication: "Motivo de uso", startDate: "Inicio (tus palabras)", stop: "Suspensión (tus palabras)", change: "Cambio (tus palabras)",
     states: { answered: "Respondida", unknown: "No sé", declined: "Prefiero no responder", not_asked: "No preguntada", not_applicable: "No aplica" },
+    steps: ["Tu síntoma", "Cómo te sientes", "Tus medicamentos"], continue: "Continuar",
+    needAnswer: "Responde o elige No sé / Prefiero no responder",
+    severityHint: (rating: number) => `Escribiste: «${rating} de 10»`,
+    fromList: "De tu lista de medicamentos", otherProduct: "Otro medicamento o producto", noProduct: "No, ningún medicamento me preocupa",
+    noneOfThese: "Ninguno de estos", noneOnList: "Ninguno de los medicamentos de mi lista",
+    addition: "¿Algo más, como medicamentos sin receta o suplementos?",
+    provenance: { patient_message_confirmed: "De tu mensaje · confirmado por ti", record_confirmed: "De tu lista de medicamentos · confirmado por ti" },
 };
 const copy: LocaleResourceMap<typeof en> = { default: en, "en-US": en, "es-MX": es };
 export const getSymptomIntakeCopy = (locale: Locale) => resolveLocaleResource(locale, copy);
@@ -67,6 +81,9 @@ export function intakeErrorCopy(code: string, locale: Locale) {
         ? "El borrador cambió. Vuelve a cargar el estado guardado y revisa una nueva vista previa."
         : "The draft changed. Reload the saved state and review a new preview.";
     if (code === "INTAKE_TERMINAL") return es ? "Esta captura ya terminó. Vuelve a cargar el estado guardado." : "This intake has ended. Reload the saved state.";
+    if (code === "INTAKE_CANDIDATE_STALE") return es
+        ? "Tu lista de medicamentos cambió. Revisa los datos actualizados."
+        : "Your medication list changed. Check the updated details.";
     if (code === "INTAKE_ANSWER_INVALID") return es ? "Revisa tu respuesta e intenta de nuevo." : "Check your answer and try again.";
     if (code === "INTAKE_REPLY_AMBIGUOUS") return es ? "No pude interpretar esa respuesta. Di un número del 1 al 10 para intensidad, o el nombre del producto si corresponde. También puedes decir no sé o prefiero no responder." : "I could not interpret that answer. Use a number from 1 to 10 for severity, or name the product when asked. You can also say not sure or skip.";
     return getSymptomIntakeCopy(locale).error;

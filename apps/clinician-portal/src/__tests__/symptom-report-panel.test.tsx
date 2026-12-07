@@ -7,6 +7,7 @@ import {
     fetchSymptomReport,
     markSymptomReportReviewed,
     type ClinicianSymptomReport,
+    type SymptomReportAnswer,
 } from "@/services/clinicians";
 import { fetchCareTeamOptions } from "@/services/care-team-plans";
 
@@ -69,6 +70,37 @@ describe("SymptomReportPanel", () => {
         expect(screen.getByText("Explicit consent recorded at confirmation")).toBeInTheDocument();
         expect(screen.getByText("Not reviewed by your team")).toBeInTheDocument();
         expect(fetchSymptomReport).toHaveBeenCalledWith("patient-1", "report-1");
+    });
+
+    it("shows where each answer came from, only when the report records it", async () => {
+        const answer = (id: string, provenance: SymptomReportAnswer["provenance"], extra = {}) =>
+            ({ question_id: id, label: `Label ${id}`, state: "answered" as const, display: `Value ${id}`, wording: null, captured_at: null, provenance, ...extra });
+        vi.mocked(fetchSymptomReport).mockResolvedValue({
+            ...base,
+            answers: [
+                answer("a", "patient_typed"),
+                answer("b", "patient_spoken"),
+                answer("c", "patient_message_confirmed"),
+                answer("d", "record_confirmed", { patient_added: true }),
+                answer("e", null),
+            ],
+        });
+        render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        await screen.findByText("Label a");
+        expect(screen.getByText("Patient typed")).toBeInTheDocument();
+        expect(screen.getByText("Patient spoke (transcribed)")).toBeInTheDocument();
+        expect(screen.getByText("From patient's message to Nora, confirmed by patient")).toBeInTheDocument();
+        expect(screen.getByText("From medication list, confirmed by patient; patient added more")).toBeInTheDocument();
+        expect(screen.getByText("Each answer shows where it came from; every answer was confirmed by the patient.")).toBeInTheDocument();
+        expect(screen.getAllByText(/confirmed by patient|Patient typed|Patient spoke/)).toHaveLength(4);
+    });
+
+    it("shows no source lines or note for legacy answers", async () => {
+        vi.mocked(fetchSymptomReport).mockResolvedValue(base);
+        render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        await screen.findByText("Intensidad (0 a 10)");
+        expect(screen.queryByText(/Each answer shows where it came from/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Patient typed|Patient spoke|confirmed by patient;?$/)).not.toBeInTheDocument();
     });
 
     it("marks reviewed once even on a double click, then shows it is reviewed by you", async () => {

@@ -748,6 +748,24 @@ export interface IntakeAnswer {
     wording: string;
     locale: Locale;
     captured_at?: string;
+    /** Stamped by the server on new answers; absent on older answers. */
+    provenance?: "patient_typed" | "patient_spoken" | "patient_message_confirmed" | "record_confirmed" | null;
+    origin?: { kind: "suggestion" } | { kind: "record"; medication_ids: string[]; patient_added: boolean } | null;
+}
+/** One of the patient's active medications, labelled in the draft locale. */
+export interface IntakeMedicationOption {
+    id: string;
+    name: string;
+    label: string;
+}
+/** One answer in a grouped submit; a record origin is rebuilt by the server from current medications. */
+export interface IntakeBatchItem {
+    question_id: string;
+    state: "answered" | "unknown" | "declined";
+    value?: IntakeAnswer["value"];
+    wording?: string;
+    input_mode?: "form" | "voice";
+    origin?: { kind: "suggestion" } | { kind: "record"; medication_ids: string[]; addition?: string };
 }
 export interface SymptomIntake {
     intake_id: string;
@@ -758,6 +776,7 @@ export interface SymptomIntake {
     timezone_fallback: boolean;
     answers: Record<string, IntakeAnswer>;
     suggestions?: Record<string, string | number>;
+    medications?: IntakeMedicationOption[];
     existing_draft?: boolean;
     review_requested?: boolean;
     questions?: IntakeQuestion[];

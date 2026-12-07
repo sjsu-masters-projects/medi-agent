@@ -129,6 +129,28 @@ def test_answers_are_in_the_patient_language_and_never_estimated():
     assert report.triage.safety_result == "no_existing_rule_matched"
 
 
+def test_answer_provenance_is_mapped_and_tolerates_legacy_or_unknown_values():
+    kinds = ["patient_typed", "patient_spoken", "patient_message_confirmed", "record_confirmed"]
+    answers = {
+        f"k{i}": {"state": "answered", "value": "x", "provenance": kind}
+        for i, kind in enumerate(kinds)
+    }
+    answers["product"] = {
+        "state": "answered",
+        "value": "x",
+        "provenance": "record_confirmed",
+        "origin": {"kind": "record", "medication_ids": ["m1"], "patient_added": True},
+    }
+    answers["bogus"] = {"state": "answered", "value": "x", "provenance": "model_guess"}
+    answers["legacy"] = {"state": "answered", "value": "x"}
+    by_id = {a.question_id: a for a in present_clinician(card(answers=answers)).answers}
+    assert [by_id[f"k{i}"].provenance for i in range(4)] == kinds
+    assert by_id["product"].patient_added is True and by_id["k0"].patient_added is False
+    assert by_id["bogus"].provenance is None
+    assert by_id["legacy"].provenance is None and by_id["legacy"].patient_added is False
+    assert "medication_ids" not in by_id["product"].model_dump_json()
+
+
 def rpc_service(result=None, error=None, authorize=None):
     db = MagicMock()
     execute = (

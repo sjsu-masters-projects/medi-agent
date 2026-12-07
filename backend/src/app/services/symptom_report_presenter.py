@@ -77,6 +77,7 @@ _UNRESOLVED = {
     "es-MX": {"unknown": "No sé", "declined": "Prefiero no responder"},
 }
 _YES_NO = {"en-US": ("Yes", "No"), "es-MX": ("Sí", "No")}
+_PROVENANCE = {"patient_typed", "patient_spoken", "patient_message_confirmed", "record_confirmed"}
 _ORDER = tuple(_LABELS["en-US"])
 
 
@@ -116,6 +117,8 @@ def present_answers(card: dict[str, Any]) -> list[ReportAnswer]:
         else:
             display = _scalar(value, locale)
         wording = answer.get("wording")
+        provenance = answer.get("provenance")
+        origin = answer.get("origin")
         rows.append(
             ReportAnswer(
                 question_id=key,
@@ -124,6 +127,8 @@ def present_answers(card: dict[str, Any]) -> list[ReportAnswer]:
                 display=display,
                 wording=wording if isinstance(wording, str) and wording.strip() else None,
                 captured_at=_parse(answer.get("captured_at")),
+                provenance=provenance if provenance in _PROVENANCE else None,
+                patient_added=isinstance(origin, dict) and origin.get("patient_added") is True,
             )
         )
     return rows

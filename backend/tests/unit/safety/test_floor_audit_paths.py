@@ -46,7 +46,7 @@ CALL_SITES = {
     "services/chat_turn_service.py": "display guidance for a recovered turn; the turn itself was "
     "audited when it ran",
     "services/symptom_intake_service.py": "start and interrupt call _audit_floor "
-    "(schedule_floor_audit)",
+    "(schedule_floor_audit); answer, reply and answer_batch halt through interrupt",
     "services/voice_live.py": "spoken floor hit: on_safety_floor hook -> routers/voice.py "
     "audit_floor (schedule_floor_audit)",
 }

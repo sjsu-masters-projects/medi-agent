@@ -101,3 +101,112 @@ def test_reply_is_private_and_cannot_carry_confirmation(client, patient_dependen
     assert response.status_code == 200 and response.headers["Cache-Control"] == "private, no-store"
     assert client.post(url, json={**body, "consent": True}).status_code == 422
     assert reply.await_count == 1
+
+
+def batch_body(**overrides):
+    return {
+        "expected_revision": 3,
+        "mutation_id": str(uuid4()),
+        "locale": "es-MX",
+        "items": [{"question_id": "description", "state": "answered", "value": "Synthetic"}],
+        **overrides,
+    }
+
+
+def test_answer_batch_is_private_and_lists_medicines(client, patient_dependencies, monkeypatch):
+    answer_batch = AsyncMock(return_value={"status": "collecting", "locale": "es-MX"})
+    monkeypatch.setattr(SymptomIntakeService, "answer_batch", answer_batch)
+    monkeypatch.setattr(
+        "app.services.symptom_intake_service.active_medications", AsyncMock(return_value=[])
+    )
+    response = client.post(ROOT + f"/{uuid4()}/answer-batch", json=batch_body())
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert response.json() == {"status": "collecting", "locale": "es-MX", "medications": []}
+    answer_batch.assert_awaited_once()
+
+
+ITEM = {"question_id": "description", "state": "answered", "value": "Synthetic"}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        batch_body(patient_id=str(uuid4())),
+        batch_body(items=[{**ITEM, "provenance": "record_confirmed"}]),
+        batch_body(items=[{**ITEM, "origin": {"kind": "suggestion", "value": "x"}}]),
+        batch_body(items=[{**ITEM, "origin": {"kind": "model"}}]),
+        batch_body(items=[{**ITEM, "input_mode": "typed"}]),
+        batch_body(items=[ITEM, ITEM]),
+        batch_body(items=[]),
+        batch_body(items=[{**ITEM, "question_id": f"q{i}"} for i in range(13)]),
+        batch_body(
+            items=[
+                {
+                    **ITEM,
+                    "origin": {"kind": "record", "medication_ids": [str(uuid4())] * 2},
+                }
+            ]
+        ),
+    ],
+)
+def test_answer_batch_rejects_unknown_fields_and_malformed_items(
+    client, patient_dependencies, monkeypatch, body
+):
+    answer_batch = AsyncMock()
+    monkeypatch.setattr(SymptomIntakeService, "answer_batch", answer_batch)
+    assert client.post(ROOT + f"/{uuid4()}/answer-batch", json=body).status_code == 422
+    answer_batch.assert_not_awaited()
+
+
+def test_answer_batch_for_an_unowned_intake_is_one_non_enumerating_denial(
+    client, patient_dependencies
+):
+    from postgrest.exceptions import APIError
+
+    database = MagicMock()
+    database.rpc.return_value.execute.side_effect = APIError(
+        {"code": "42501", "message": "Intake unavailable"}
+    )
+    app.dependency_overrides[get_db] = lambda: database
+    bodies = [client.post(ROOT + f"/{uuid4()}/answer-batch", json=batch_body()) for _ in range(2)]
+    assert [b.status_code for b in bodies] == [403, 403]
+    assert bodies[0].json() == bodies[1].json()
+    assert bodies[0].json()["error"]["message"] == "Intake unavailable"
+
+
+def test_stale_medicine_is_a_standard_error_without_the_id(
+    client, patient_dependencies, monkeypatch
+):
+    from tests.unit.intake.test_answer_batch import v2_bundle
+
+    bundle = v2_bundle()
+    resolved = {
+        q.id: {"state": "unknown", "value": None}
+        for q in bundle.questions[: [q.id for q in bundle.questions].index("product")]
+    }
+    row = {
+        "id": str(uuid4()),
+        "revision": 3,
+        "locale": "es-MX",
+        "library_version": bundle.version,
+        "answers": resolved,
+    }
+    monkeypatch.setattr(SymptomIntakeService, "_read_row", AsyncMock(return_value=row))
+    monkeypatch.setattr(SymptomIntakeService, "library", MagicMock(return_value=bundle))
+    monkeypatch.setattr(
+        "app.services.symptom_intake_service.active_medications", AsyncMock(return_value=[])
+    )
+    call = AsyncMock()
+    monkeypatch.setattr(SymptomIntakeService, "_call", call)
+    medication_id = str(uuid4())
+    item = {
+        "question_id": "product",
+        "state": "answered",
+        "origin": {"kind": "record", "medication_ids": [medication_id]},
+    }
+    response = client.post(ROOT + f"/{row['id']}/answer-batch", json=batch_body(items=[item]))
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INTAKE_CANDIDATE_STALE"
+    assert medication_id not in response.text
+    call.assert_not_awaited()

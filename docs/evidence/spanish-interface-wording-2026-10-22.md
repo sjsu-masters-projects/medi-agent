@@ -176,3 +176,30 @@ The receipt was renewed after the meaning-and-safety comparison, using the exist
 requester-accepted project review method. This does not approve generated clinical
 wording, stored records or care plans, and is not professional translation or
 independent peer review. Visual and deployed acceptance remain open.
+
+## Addendum: guided symptom intake (December 7)
+
+Twelve new paired rows in `apps/patient-portal/src/content/symptom-intake-copy.ts`
+(step titles, Continue, the blank-answer prompt, the severity hint, medication-list
+choices and two provenance tags) were compared for meaning, tú register, negation and
+who confirms. One related string outside the inventory, the `INTAKE_CANDIDATE_STALE`
+branch of `intakeErrorCopy`, was reviewed in the same pass. No corrections were needed.
+
+| Source/key | Review | Accepted Spanish |
+| --- | --- | --- |
+| `steps` | Accurate; tú register | Tu síntoma / Cómo te sientes / Tus medicamentos |
+| `continue` | Accurate | Continuar |
+| `needAnswer` | Accurate; names the two chips exactly as they appear | Responde o elige No sé / Prefiero no responder |
+| `severityHint` | Accurate; quotes the patient's number and selects nothing | Escribiste: «N de 10» |
+| `fromList` | Accurate; says where the option came from, not that it is verified | De tu lista de medicamentos |
+| `otherProduct` | Accurate | Otro medicamento o producto |
+| `noProduct` | Accurate; same meaning as the existing "No" product answer | No, ningún medicamento me preocupa |
+| `noneOfThese` | Accurate; agrees with "medicamentos" | Ninguno de estos |
+| `noneOnList` | Accurate; first person, limited to the listed medicines | Ninguno de los medicamentos de mi lista |
+| `addition` | Accurate | ¿Algo más, como medicamentos sin receta o suplementos? |
+| `provenance.patient_message_confirmed` | Accurate; the patient, not the system, confirms | De tu mensaje · confirmado por ti |
+| `provenance.record_confirmed` | Accurate; does not claim clinician verification | De tu lista de medicamentos · confirmado por ti |
+| `intakeErrorCopy` `INTAKE_CANDIDATE_STALE` (outside inventory) | Accurate | Tu lista de medicamentos cambió. Revisa los datos actualizados. |
+
+The receipt was renewed after this comparison under the existing requester-accepted
+project review method. It is not professional translation or clinical validation.

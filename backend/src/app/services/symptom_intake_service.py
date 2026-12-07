@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any, cast
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
@@ -15,15 +15,20 @@ from supabase import Client
 from app.config import settings
 from app.core.exceptions import AuthorizationError, ValidationError
 from app.intake.conversation import interpret, reports_no_other_products, source_suggestions
-from app.intake.library import Bundle, load_library, select_question, validate_value
+from app.intake.library import Bundle, Question, load_library, select_question, validate_value
 from app.intake.preview import retrieve_context, summarize, verify_context
+from app.intake.record_candidates import active_medications, listed, record_value
 from app.models.auth import CurrentUser
 from app.models.symptom_intake import (
     IntakeAnswer,
+    IntakeAnswerBatch,
+    IntakeBatchItem,
     IntakeConfirm,
     IntakeMutation,
     IntakeReply,
     IntakeStart,
+    RecordOrigin,
+    SuggestionOrigin,
 )
 from app.safety.intake_gate import IntakeSafetyDecision, evaluate_intake_safety, safety_response
 from app.safety.triage_floor import SafetyVerdict
@@ -115,6 +120,21 @@ class SymptomIntakeService:
             if not visible:
                 response.update(preview=None, can_confirm=False, context_stale=True)
         return response
+
+    async def with_medications(self, response: Any) -> Any:
+        """Add the patient's active medicines (first eight by name, labelled in the draft
+        locale) for the product and concomitant questions while a draft is open. Patient-only
+        like the draft itself; never copied into chat, logs or analytics."""
+        if not isinstance(response, dict):
+            return response
+        medications: list[dict[str, Any]] = []
+        if response.get("status") in {"collecting", "ready_for_confirmation"}:
+            try:
+                medications = await active_medications(self.db, str(self.actor.id))
+            except ValidationError:
+                # The draft result is authoritative; the patient can still type a medicine.
+                medications = []
+        return {**response, "medications": listed(medications, str(response.get("locale")))}
 
     async def report(self, report_id: UUID) -> dict[str, Any]:
         report = cast(dict[str, Any], await self._call("report", {"report_id": str(report_id)}))
@@ -236,13 +256,112 @@ class SymptomIntakeService:
         if decision:
             return await self.interrupt(row, data.model_dump(mode="json"), decision)
         bundle = self.library(row["library_version"])
+        question = self._checked(bundle, row["answers"], data)
+        decision = self._positive_mapping(question, data)
+        if decision:
+            return await self.interrupt(row, data.model_dump(mode="json"), decision)
+        payload = self._answer_payload(intake_id, data, self._provenance(data.input_mode))
+        return self.describe(await self._call("answer", payload))
+
+    async def answer_batch(self, intake_id: UUID, data: IntakeAnswerBatch) -> dict[str, Any]:
+        """Answers shown together, applied one by one in release order through the same
+        checks and revisioned RPC as a single answer. Every item passes the safety floor and
+        validation before anything is written. Item ``i`` uses a mutation id derived from the
+        batch id and revision ``expected_revision + i``, so repeating the same request replays
+        finished items and completes the rest."""
+        row = await self._read_row(intake_id)
+        request = {
+            "expected_revision": data.expected_revision,
+            "mutation_id": str(data.mutation_id),
+        }
+        for item in data.items:
+            addition = item.origin.addition if isinstance(item.origin, RecordOrigin) else ""
+            decision = evaluate_intake_safety(f"{self._answer_text(item)} {addition}", data.locale)
+            if decision:
+                return await self.interrupt(row, request, decision)
+        bundle = self.library(row["library_version"])
+        items = sorted(
+            data.items, key=lambda item: bundle.questions.index(bundle.question(item.question_id))
+        )
+        suggestions: dict[str, str | int] = {}
+        if any(isinstance(item.origin, SuggestionOrigin) for item in items):
+            source = await self._source(
+                IntakeStart(
+                    source_message_id=row["source_message_id"], session_id=row["session_id"]
+                )
+            )
+            suggestions = source_suggestions(str(source["content"]))
+        record_ids = [
+            str(medication_id)
+            for item in items
+            if isinstance(item.origin, RecordOrigin)
+            for medication_id in item.origin.medication_ids
+        ]
+        medications = (
+            await active_medications(self.db, str(self.actor.id), record_ids) if record_ids else []
+        )
+        answers = dict(row["answers"])
+        planned: list[tuple[IntakeAnswer, dict[str, Any]]] = []
+        for index, item in enumerate(items):
+            value = item.value
+            provenance = self._provenance(item.input_mode)
+            if isinstance(item.origin, RecordOrigin):
+                if item.state != "answered":
+                    raise ValidationError("Invalid answer", code="INTAKE_ANSWER_INVALID")
+                ids = [str(medication_id) for medication_id in item.origin.medication_ids]
+                value = record_value(
+                    item.question_id, ids, item.origin.addition, medications, row["locale"]
+                )
+                provenance = {
+                    "provenance": "record_confirmed",
+                    "origin": {
+                        "kind": "record",
+                        "medication_ids": ids,
+                        "patient_added": bool(item.origin.addition.strip()),
+                    },
+                }
+            elif (
+                isinstance(item.origin, SuggestionOrigin)
+                and item.state == "answered"
+                and item.question_id in suggestions
+                and type(value) is type(suggestions[item.question_id])
+                and value == suggestions[item.question_id]
+            ):
+                provenance = {
+                    "provenance": "patient_message_confirmed",
+                    "origin": {"kind": "suggestion"},
+                }
+            answer = IntakeAnswer(
+                expected_revision=data.expected_revision + index,
+                mutation_id=uuid5(data.mutation_id, f"{index}:{item.question_id}"),
+                question_id=item.question_id,
+                state=item.state,
+                value=value,
+                wording=item.wording,
+                locale=data.locale,
+                input_mode=item.input_mode,
+            )
+            question = self._checked(bundle, answers, answer)
+            decision = self._positive_mapping(question, answer)
+            if decision:
+                return await self.interrupt(row, request, decision)
+            answers[question.id] = {"state": answer.state, "value": answer.value}
+            planned.append((answer, provenance))
+        result = row
+        for answer, provenance in planned:
+            result = await self._call("answer", self._answer_payload(intake_id, answer, provenance))
+        return self.describe(result)
+
+    @staticmethod
+    def _checked(bundle: Bundle, answers: dict[str, Any], data: IntakeAnswer) -> Question:
         question = bundle.question(data.question_id)
-        if (
-            data.question_id not in row["answers"]
-            and select_question(bundle, row["answers"]) != question
-        ):
+        if data.question_id not in answers and select_question(bundle, answers) != question:
             raise ValidationError("Answer the current question", code="INTAKE_ANSWER_INVALID")
         validate_value(question, data.state, data.value)
+        return question
+
+    @staticmethod
+    def _positive_mapping(question: Question, data: IntakeAnswer) -> IntakeSafetyDecision | None:
         if data.state == "answered" and data.value is True and question.positive_safety_rule:
             verdict = SafetyVerdict(
                 intent="mental_health" if "mental" in question.positive_safety_rule else "symptom",
@@ -250,18 +369,29 @@ class SymptomIntakeService:
                 reason="Reviewed structured answer mapping",
                 safety_rule=question.positive_safety_rule,
             )
-            return await self.interrupt(
-                row,
-                data.model_dump(mode="json"),
-                IntakeSafetyDecision(verdict, safety_response(verdict, data.locale)),
-            )
-        payload = {
+            return IntakeSafetyDecision(verdict, safety_response(verdict, data.locale))
+        return None
+
+    @staticmethod
+    def _provenance(input_mode: str) -> dict[str, Any]:
+        return {
+            "provenance": "patient_spoken" if input_mode == "voice" else "patient_typed",
+            "origin": None,
+        }
+
+    @staticmethod
+    def _answer_payload(
+        intake_id: UUID, data: IntakeAnswer, provenance: dict[str, Any]
+    ) -> dict[str, Any]:
+        return {
             "intake_id": str(intake_id),
             "expected_revision": data.expected_revision,
             "mutation_id": str(data.mutation_id),
-            "answer": data.model_dump(mode="json", exclude={"expected_revision", "mutation_id"}),
+            "answer": {
+                **data.model_dump(mode="json", exclude={"expected_revision", "mutation_id"}),
+                **provenance,
+            },
         }
-        return self.describe(await self._call("answer", payload))
 
     async def reply(self, intake_id: UUID, data: IntakeReply) -> dict[str, Any]:
         row = await self._read_row(intake_id)
@@ -292,7 +422,7 @@ class SymptomIntakeService:
         )
 
     @staticmethod
-    def _answer_text(data: IntakeAnswer) -> str:
+    def _answer_text(data: IntakeAnswer | IntakeBatchItem) -> str:
         value = data.value
         if isinstance(value, dict):
             text = " ".join(str(v) for v in value.values() if isinstance(v, str))
