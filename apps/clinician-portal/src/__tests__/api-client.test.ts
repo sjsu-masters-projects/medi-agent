@@ -18,6 +18,25 @@ describe("API client error mapping", () => {
         vi.unstubAllGlobals();
     });
 
+    it.each([
+        "application/json",
+        "application/json; charset=utf-8",
+        "application/fhir+json",
+        "application/fhir+json; charset=utf-8",
+        "application/problem+json",
+    ])("parses a %s response as JSON, not as text (F7: the FHIR export was encoded twice)", async (type) => {
+        const bundle = { resourceType: "Bundle", type: "collection", entry: [] };
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(bundle), { headers: { "Content-Type": type } })));
+        const result = await api.get<Record<string, unknown>>("/api/v1/test");
+        expect(result).toEqual(bundle);
+        expect(typeof result).toBe("object");
+    });
+
+    it.each(["text/plain", "text/csv", "application/pdf", ""])("leaves a %s response as raw text", async (type) => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"looks":"like json"}', { headers: type ? { "Content-Type": type } : {} })));
+        await expect(api.get("/api/v1/test")).resolves.toBe('{"looks":"like json"}');
+    });
+
     it("recovers a failed read once, without changing authentication", async () => {
         const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch"))
             .mockResolvedValueOnce(new Response('{"ok":true}', { headers: { "Content-Type": "application/json" } }));
