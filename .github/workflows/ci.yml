@@ -19,6 +19,12 @@ permissions:
   contents: read
   pull-requests: write
 
+# A new push to a pull request cancels that pull request's older run. Runs on main,
+# the merge queue, the weekly schedule and manual runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     # Decides whether the slow database contract suites are relevant. Pushes to main skip
@@ -608,7 +614,6 @@ jobs:
 
   patient-build:
     name: Patient Portal Build
-    needs: patient-lint
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -655,7 +660,6 @@ jobs:
 
   clinician-build:
     name: Clinician Portal Build
-    needs: clinician-lint
     runs-on: ubuntu-latest
     defaults:
       run:
