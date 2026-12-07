@@ -41,8 +41,10 @@ function approvedOn(other: OtherPlan | null): string | null {
     return other?.approved_at ? `approved ${formatClinicianDate(other.approved_at, { month: "short", day: "numeric" })}` : null;
 }
 
-function waitingFor(conflict: CrossPlanConflict): string {
-    return conflict.other_plan?.clinician_name ? `Waiting for ${conflict.other_plan.clinician_name}` : "Waiting for the other care team";
+/** A reply never clears the conflict, so the card says what was asked and what still has to happen (F13). */
+function askedNote(conflict: CrossPlanConflict): string {
+    const who = conflict.other_plan?.clinician_name ?? "the other care team";
+    return `Asked ${who}. Their reply appears in Care plan reviews and does not clear this conflict: change or remove the item, keep both with a reason, or publish without it.`;
 }
 
 // ── Loading ───────────────────────────────────────────────────────────────────────────────
@@ -205,7 +207,7 @@ function BlockerCard({ conflict, busy, unsaved, otherChanged, onChangeItem, onRe
                     <span className={`block text-sm font-semibold ${resolved ? "text-ok-ink" : "text-risk-ink"}`}>Conflicts with another care team&apos;s plan</span>
                     <span className="mt-0.5 block break-words text-[13px] text-ink-2">{conflictKindLabel(conflict.kind)} · {otherPlanLabel(conflict.other_plan)}</span>
                     {resolved ? <span className="mt-1 block text-xs font-medium text-ok-ink">Kept both. Your reason is recorded.</span> : null}
-                    {waiting ? <span className="mt-1 block text-xs font-semibold text-warn-ink" data-testid="waiting-state">{waitingFor(conflict)}</span> : null}
+                    {waiting ? <span className="mt-1 block text-xs font-semibold text-warn-ink" data-testid="waiting-state">{askedNote(conflict)}</span> : null}
                 </span>
                 <Icon name="chevron" className={`mt-1 h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
             </button>

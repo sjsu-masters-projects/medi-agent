@@ -116,6 +116,15 @@ describe("SymptomReportPanel", () => {
 });
 
 describe("per care team review", () => {
+    it("capitalises a team label stored in lower case, such as the care-team role", async () => {
+        vi.mocked(fetchSymptomReport).mockResolvedValue({
+            ...otherTeamOnly,
+            reviews: [{ ...otherTeamOnly.reviews[0]!, team_label: "provider · Cedar Grove Community Health", reviewed_by_name: "Elena Park" }],
+        });
+        render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        await screen.findByText(/Also reviewed by Provider · Cedar Grove Community Health · Elena Park/);
+    });
+
     it("shows another team's review without treating this team as reviewed", async () => {
         vi.mocked(fetchSymptomReport).mockResolvedValue(otherTeamOnly);
         render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
