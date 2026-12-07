@@ -77,3 +77,35 @@ def test_patient_cannot_create_offer(client):
         id=uuid4(), email="synthetic@example.com", role="patient"
     )
     assert client.post("/api/v1/appointments/propose", json=body()).status_code == 403
+
+
+def test_preview_returns_the_patient_wording_for_the_offer_note(client, monkeypatch):
+    result = {
+        "needed": True,
+        "target_locale": "es-MX",
+        "translation": "Repite la CK.",
+        "back_translation": "Repeat the CK.",
+        "guard_passed": True,
+        "guard_failure_code": None,
+        "model_id": "m",
+    }
+    preview = AsyncMock(return_value=result)
+    monkeypatch.setattr("app.routers.appointments.AppointmentService.preview_offer_note", preview)
+    response = client.post(
+        "/api/v1/appointments/propose/preview",
+        json={"care_team_id": str(uuid4()), "reason": "Repeat the CK."},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["back_translation"] == "Repeat the CK."
+    assert client.post("/api/v1/appointments/propose/preview", json={}).status_code == 422
+
+
+def test_a_patient_cannot_preview_an_offer_note(client):
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id=uuid4(), email="synthetic@example.com", role="patient"
+    )
+    response = client.post(
+        "/api/v1/appointments/propose/preview",
+        json={"care_team_id": str(uuid4()), "reason": "Repeat the CK."},
+    )
+    assert response.status_code == 403

@@ -645,6 +645,12 @@ export interface Appointment {
     appointmentType: AppointmentType;
     location?: string;
     reason?: string;
+    /** Patient reads: the clinician-confirmed wording of `reason` in the patient's language. */
+    reasonTranslation?: string;
+    reasonTranslationLocale?: Locale;
+    reasonTranslationModelId?: string;
+    /** The language `reason` was written in, when it is clear. */
+    reasonLocale?: Locale;
     notes?: string;
     status: AppointmentStatus;
     patientNote?: string;

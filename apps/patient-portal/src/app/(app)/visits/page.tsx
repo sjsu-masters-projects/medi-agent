@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/ui/icons";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { VisitOfferCard } from "@/components/features/visit-offer-card";
+import { VisitReason } from "@/components/features/visit-reason";
 import { CalendarExportButton } from "@/components/features/calendar-export-button";
 import { PageHeader } from "@/components/layouts";
 import { Button, Card, ErrorState } from "@/components/ui";
@@ -117,7 +118,11 @@ function VisitCard({
             {copy.with} {visit.clinicianName}
           </dd>
         ) : null}
-        {visit.reason ? <dd>{visit.reason}</dd> : null}
+        {visit.reason ? (
+          <dd>
+            <VisitReason visit={visit} locale={locale} copy={copy} />
+          </dd>
+        ) : null}
         {visit.location ? <dd>{visit.location}</dd> : null}
       </dl>
       {isUpcomingVisit(visit, now) && visit.notes ? (

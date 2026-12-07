@@ -25,6 +25,12 @@ Spanish only where it is exactly what the patient sees or the original evidence.
 - **Care-team messages.** A reply to a Spanish-reading patient is previewed in Spanish with
   an English back-translation and confirmed before sending. The patient sees "Translated
   from English, show original".
+- **Visit offer notes.** The clinician's reason on a visit offer follows the same rule: the
+  panel previews the patient's wording with a back-translation and the clinician confirms it.
+  The confirmed wording is stored with the offer (`message_translations`, source
+  `appointment_offer`, keyed by `proposal_group_id`, migration 110) in the same transaction
+  as the offer, and the server re-runs the guards. Editing the reason removes it. Older
+  offers show the original with a "written in" label.
 
 ## Rules it must keep
 

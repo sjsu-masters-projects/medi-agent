@@ -5,6 +5,7 @@ import {
   fetchSchedulingAppointments,
   fetchSchedulingPatients,
   fetchSchedulingProfile,
+  previewOfferNote,
   proposeAppointmentOffer,
 } from "@/services/appointments";
 
@@ -66,5 +67,25 @@ describe("clinician appointment service", () => {
     expect(result[0]?.proposalGroupId).toBe("group");
     expect(draft).not.toHaveProperty("patient_id");
     expect(draft).not.toHaveProperty("clinician_id");
+  });
+  it("previews an offer note and sends the confirmed wording with the offer", async () => {
+    post.mockResolvedValue({ needed: true });
+    await previewOfferNote("token", "team", "Repeat the CK.");
+    expect(post).toHaveBeenCalledWith(
+      "/api/v1/appointments/propose/preview",
+      { care_team_id: "team", reason: "Repeat the CK." },
+      { token: "token" },
+    );
+    post.mockResolvedValue([record]);
+    const confirmed = { text: "Repite la CK.", locale: "es-MX" as const, model_id: "m" };
+    await proposeAppointmentOffer("token", {
+      care_team_id: "team",
+      slots: ["a", "b"],
+      duration_minutes: 30,
+      appointment_type: "follow_up",
+      reason: "Repeat the CK.",
+      confirmed_reason_translation: confirmed,
+    });
+    expect(post.mock.calls[1][1]).toEqual(expect.objectContaining({ confirmed_reason_translation: confirmed }));
   });
 });

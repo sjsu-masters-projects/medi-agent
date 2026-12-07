@@ -1,5 +1,6 @@
 import { api } from "@/services/api";
 import type { Appointment } from "@/types";
+import type { ConfirmedTranslation, ConversationPreviewResult } from "@/types/care-conversations";
 
 export interface AssignedSchedulingPatient {
   id: string;
@@ -17,6 +18,8 @@ export interface AppointmentOfferDraft {
   appointment_type: Appointment["appointmentType"];
   location?: string;
   reason?: string;
+  /** The patient-language wording of `reason` the clinician previewed and confirmed. */
+  confirmed_reason_translation?: ConfirmedTranslation;
 }
 
 interface AppointmentRecord {
@@ -142,6 +145,19 @@ export async function proposeAppointmentOffer(
     { token },
   );
   return rows.map(mapAppointment);
+}
+
+/** What the patient will read for an offer note, with its English back-translation. Nothing is stored. */
+export function previewOfferNote(
+  token: string,
+  careTeamId: string,
+  reason: string,
+): Promise<ConversationPreviewResult> {
+  return api.post<ConversationPreviewResult>(
+    "/api/v1/appointments/propose/preview",
+    { care_team_id: careTeamId, reason },
+    { token },
+  );
 }
 
 /** A visit on the clinician's own schedule (patient name and timezone come with it). */

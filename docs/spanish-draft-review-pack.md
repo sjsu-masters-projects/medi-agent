@@ -41,7 +41,7 @@ Install the clinician portal's locked dependencies first for the TypeScript pars
 | [apps/patient-portal/src/content/chat-copy.ts](../apps/patient-portal/src/content/chat-copy.ts) | `df304664da5b8b6e1e4d8090d2dac3afce3c6b5576422f1c259026c9d0391ab9` |
 | [apps/patient-portal/src/content/care-team-copy.ts](../apps/patient-portal/src/content/care-team-copy.ts) | `043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9` |
 | [apps/patient-portal/src/content/symptom-history-copy.ts](../apps/patient-portal/src/content/symptom-history-copy.ts) | `ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e` |
-| [apps/patient-portal/src/content/visits-copy.ts](../apps/patient-portal/src/content/visits-copy.ts) | `f757d83730909d6a74f3ec372db59a018d9c522e7b351680042f53e4e3efca41` |
+| [apps/patient-portal/src/content/visits-copy.ts](../apps/patient-portal/src/content/visits-copy.ts) | `fa0356953d0ce73cd004f470a4788dbdcdd2ce277f9bd22e7e0e672bdd043783` |
 | [apps/patient-portal/src/content/symptom-intake-copy.ts](../apps/patient-portal/src/content/symptom-intake-copy.ts) | `96e85505b24ed7566cc8ddab06e69784bf220b92ce529752400a5079cb827697` |
 | [apps/patient-portal/src/content/medication-confirmation-copy.ts](../apps/patient-portal/src/content/medication-confirmation-copy.ts) | `eeea959753c65c6c5efdec12daf9eb2a72070fce236c42deebbdb40138c8756c` |
 | [apps/patient-portal/src/content/reply-sources-copy.ts](../apps/patient-portal/src/content/reply-sources-copy.ts) | `4c51318bbb6d181aa343bf8f496feedacb58032f5870fce18179d6fb2a824fda` |
@@ -53,7 +53,7 @@ Install the clinician portal's locked dependencies first for the TypeScript pars
 | [backend/src/app/services/appointment_calendar.py](../backend/src/app/services/appointment_calendar.py) | `321826d7839e1e15f867e02cebfc8555c71a95cf9ff030825f5ea4d7ed7bb569` |
 | [backend/src/app/services/email_service.py](../backend/src/app/services/email_service.py) | `8ff3f52ed394057bfb4e9121b2fb65523939ec5cc5a18de97b0770a049b328bb` |
 
-## Review list (698 paired rows)
+## Review list (700 paired rows)
 
 Every listed pair is covered by the matching project-scope review receipt.
 Use the source key to identify duplicate declaration/accessor entries
@@ -269,81 +269,83 @@ across screens; do not infer that similar strings have the same clinical context
 | apps/patient-portal/src/content/symptom-history-copy.ts:85 / `getSymptomHistoryCopy.events.reviewed` | (name: string &#124; null) =&gt; name ? `Reviewed by ${name}` : "Reviewed by your care team" | (name) =&gt; name ? `Revisado por ${name}` : "Revisado por tu equipo de atención" |
 | apps/patient-portal/src/content/symptom-history-copy.ts:89 / `getSymptomHistoryCopy.disclaimer` | This is a record of what you reported. It is not a diagnosis. In an emergency, call 911. | Este es un registro de lo que reportaste. No es un diagnóstico. En una emergencia, llama al 911. |
 | apps/patient-portal/src/content/symptom-history-copy.ts:90 / `getSymptomHistoryCopy.retry` | Try again | Intentar de nuevo |
-| apps/patient-portal/src/content/visits-copy.ts:111 / `copy.chatHelp.title` | Need help with a visit? | ¿Necesitas ayuda con una cita? |
-| apps/patient-portal/src/content/visits-copy.ts:113 / `copy.chatHelp.description` | Open chat for general guidance. Use Visits to choose or change appointment times. | Abre el chat para orientación general. Usa Citas para elegir o cambiar los horarios. |
-| apps/patient-portal/src/content/visits-copy.ts:114 / `copy.chatHelp.open` | Open chat | Abrir chat |
-| apps/patient-portal/src/content/visits-copy.ts:116 / `copy.minutes` | min | min |
-| apps/patient-portal/src/content/visits-copy.ts:117 / `copy.preparationNotes` | Preparation notes | Notas de preparación |
-| apps/patient-portal/src/content/visits-copy.ts:118 / `copy.upcomingSummary.one` | upcoming visit | próxima cita |
-| apps/patient-portal/src/content/visits-copy.ts:118 / `copy.upcomingSummary.other` | upcoming visits | próximas citas |
-| apps/patient-portal/src/content/visits-copy.ts:120 / `copy.types.follow_up` | Follow-up | Seguimiento |
-| apps/patient-portal/src/content/visits-copy.ts:121 / `copy.types.initial` | First visit | Primera consulta |
-| apps/patient-portal/src/content/visits-copy.ts:122 / `copy.types.routine` | Routine check | Revisión de rutina |
-| apps/patient-portal/src/content/visits-copy.ts:123 / `copy.types.urgent` | Urgent | Urgente |
-| apps/patient-portal/src/content/visits-copy.ts:124 / `copy.types.pre_op` | Pre-operative | Preoperatoria |
-| apps/patient-portal/src/content/visits-copy.ts:126 / `copy.offerTitle` | Your clinician offered these times | Tu profesional clínico ofreció estos horarios |
-| apps/patient-portal/src/content/visits-copy.ts:127 / `copy.choose` | Choose this time | Elegir este horario |
-| apps/patient-portal/src/content/visits-copy.ts:129 / `copy.offerDecline.label` | Reason for declining (optional) | Motivo del rechazo (opcional) |
-| apps/patient-portal/src/content/visits-copy.ts:130 / `copy.offerDecline.placeholder` | Let your care team know why | Explica el motivo a tu equipo de atención |
-| apps/patient-portal/src/content/visits-copy.ts:131 / `copy.offerDecline.confirm` | Decline offer | Rechazar propuesta |
-| apps/patient-portal/src/content/visits-copy.ts:133 / `copy.declineOffer` | Decline these times | Rechazar estos horarios |
-| apps/patient-portal/src/content/visits-copy.ts:134 / `copy.differentTimes` | Request different times | Solicitar otros horarios |
-| apps/patient-portal/src/content/visits-copy.ts:135 / `copy.title` | Visits | Citas |
-| apps/patient-portal/src/content/visits-copy.ts:136 / `copy.subtitle` | Review and confirm appointments from your care team. | Revisa y confirma las citas propuestas por tu equipo de atención. |
-| apps/patient-portal/src/content/visits-copy.ts:137 / `copy.loading` | Loading your visits... | Cargando tus citas... |
-| apps/patient-portal/src/content/visits-copy.ts:138 / `copy.loadingSettings` | Loading your visit settings... | Cargando la configuración de tus citas... |
-| apps/patient-portal/src/content/visits-copy.ts:139 / `copy.loadError` | Could not load your visits | No se pudieron cargar tus citas |
-| apps/patient-portal/src/content/visits-copy.ts:140 / `copy.loadErrorDetail` | Please try loading your visits again. | Intenta cargar tus citas de nuevo. |
-| apps/patient-portal/src/content/visits-copy.ts:142 / `copy.actionError` | Could not update this visit. Refresh your visits and try again. | No se pudo actualizar esta cita. Actualiza tus citas e inténtalo de nuevo. |
-| apps/patient-portal/src/content/visits-copy.ts:144 / `copy.conflictError` | This time overlaps another booked visit. Choose another time or ask your care team for different times. | Este horario se empalma con otra cita programada. Elige otro horario o solicita otros horarios a tu equipo de atención. |
-| apps/patient-portal/src/content/visits-copy.ts:146 / `copy.expiredError` | This offer has expired. Refresh your visits to see the available times. | Esta propuesta venció. Actualiza tus citas para ver los horarios disponibles. |
-| apps/patient-portal/src/content/visits-copy.ts:148 / `copy.unavailableError` | This appointment is no longer available. Refresh your visits before trying again. | Esta cita ya no está disponible. Actualiza tus citas antes de intentarlo de nuevo. |
-| apps/patient-portal/src/content/visits-copy.ts:150 / `copy.pastError` | This appointment time has passed. Refresh your visits and choose a future time. | El horario de esta cita ya pasó. Actualiza tus citas y elige un horario futuro. |
-| apps/patient-portal/src/content/visits-copy.ts:151 / `copy.availableUntil` | Available until | Disponible hasta |
-| apps/patient-portal/src/content/visits-copy.ts:153 / `copy.responseSavedRefreshError` | Your response was saved, but the latest visits could not be loaded. Refresh your visits to check the full offer. | Tu respuesta se guardó, pero no se pudieron cargar las citas más recientes. Actualiza tus citas para revisar la propuesta completa. |
-| apps/patient-portal/src/content/visits-copy.ts:155 / `copy.expiredDetail` | This time is no longer available. Your care team can offer new times. | Este horario ya no está disponible. Tu equipo de atención puede ofrecer nuevos horarios. |
-| apps/patient-portal/src/content/visits-copy.ts:156 / `copy.retry` | Try again | Intentar de nuevo |
-| apps/patient-portal/src/content/visits-copy.ts:157 / `copy.refreshVisits` | Refresh visits | Actualizar citas |
-| apps/patient-portal/src/content/visits-copy.ts:159 / `copy.fallback` | Your saved timezone is unavailable. Times are shown in UTC. | Tu zona horaria guardada no está disponible. Los horarios se muestran en UTC. |
-| apps/patient-portal/src/content/visits-copy.ts:160 / `copy.emptyTitle` | No visits yet | Aún no tienes citas |
-| apps/patient-portal/src/content/visits-copy.ts:162 / `copy.emptyDetail` | When your clinician proposes a visit, it will appear here for you to accept, decline, or request a different time. | Cuando tu profesional clínico proponga una cita, aparecerá aquí para que la aceptes, la rechaces o solicites otro horario. |
-| apps/patient-portal/src/content/visits-copy.ts:163 / `copy.proposed` | Awaiting your response | Esperando tu respuesta |
-| apps/patient-portal/src/content/visits-copy.ts:164 / `copy.upcoming` | Upcoming | Próximas citas |
-| apps/patient-portal/src/content/visits-copy.ts:165 / `copy.waiting` | Waiting on your care team | Esperando a tu equipo de atención |
-| apps/patient-portal/src/content/visits-copy.ts:166 / `copy.past` | Past &amp; other | Citas pasadas y otras |
-| apps/patient-portal/src/content/visits-copy.ts:167 / `copy.with` | With | Con |
-| apps/patient-portal/src/content/visits-copy.ts:168 / `copy.atClinic` | (clinic: string) =&gt; `at ${clinic}` | (clinic: string) =&gt; `en ${clinic}` |
-| apps/patient-portal/src/content/visits-copy.ts:169 / `copy.note` | Your note: | Tu nota: |
-| apps/patient-portal/src/content/visits-copy.ts:171 / `copy.cancelledByCare` | Your care team cancelled this visit. | Tu equipo de atención canceló esta cita. |
-| apps/patient-portal/src/content/visits-copy.ts:172 / `copy.cancelReasonLabel` | Reason: | Motivo: |
-| apps/patient-portal/src/content/visits-copy.ts:174 / `copy.cancelReasons.clinician_unavailable` | Your clinician is unavailable | Tu profesional clínico no está disponible |
-| apps/patient-portal/src/content/visits-copy.ts:175 / `copy.cancelReasons.clinic_closed` | The clinic is closed | La clínica está cerrada |
-| apps/patient-portal/src/content/visits-copy.ts:176 / `copy.cancelReasons.patient_request` | You asked to cancel | Pediste cancelar la cita |
-| apps/patient-portal/src/content/visits-copy.ts:177 / `copy.cancelReasons.scheduling_error` | The visit was scheduled by mistake | La cita se programó por error |
-| apps/patient-portal/src/content/visits-copy.ts:178 / `copy.cancelReasons.other` | Other reason | Otro motivo |
-| apps/patient-portal/src/content/visits-copy.ts:180 / `copy.accept` | Accept | Aceptar |
-| apps/patient-portal/src/content/visits-copy.ts:181 / `copy.decline` | Decline | Rechazar |
-| apps/patient-portal/src/content/visits-copy.ts:182 / `copy.cancel` | Cancel | Cancelar |
-| apps/patient-portal/src/content/visits-copy.ts:183 / `copy.cancelVisit` | Cancel visit | Cancelar cita |
-| apps/patient-portal/src/content/visits-copy.ts:184 / `copy.back` | Back | Volver |
-| apps/patient-portal/src/content/visits-copy.ts:185 / `copy.request` | Request a different time | Solicitar otro horario |
-| apps/patient-portal/src/content/visits-copy.ts:186 / `copy.invalidDate` | Appointment time unavailable | Horario de la cita no disponible |
-| apps/patient-portal/src/content/visits-copy.ts:188 / `copy.statuses.withdrawn` | Withdrawn | Retirada |
-| apps/patient-portal/src/content/visits-copy.ts:189 / `copy.statuses.expired` | Expired | Vencida |
-| apps/patient-portal/src/content/visits-copy.ts:190 / `copy.statuses.proposed` | Proposed | Propuesta |
-| apps/patient-portal/src/content/visits-copy.ts:191 / `copy.statuses.confirmed` | Confirmed | Confirmada |
-| apps/patient-portal/src/content/visits-copy.ts:192 / `copy.statuses.scheduled` | Scheduled | Programada |
-| apps/patient-portal/src/content/visits-copy.ts:193 / `copy.statuses.declined` | Declined | Rechazada |
-| apps/patient-portal/src/content/visits-copy.ts:194 / `copy.statuses.alternative_requested` | Change requested | Cambio solicitado |
-| apps/patient-portal/src/content/visits-copy.ts:195 / `copy.statuses.cancelled` | Cancelled | Cancelada |
-| apps/patient-portal/src/content/visits-copy.ts:196 / `copy.statuses.completed` | Completed | Completada |
-| apps/patient-portal/src/content/visits-copy.ts:197 / `copy.statuses.no_show` | Missed | No asististe |
-| apps/patient-portal/src/content/visits-copy.ts:201 / `copy.compose.request_alternative.label` | What times work better? (optional) | ¿Qué horarios te convienen más? (opcional) |
-| apps/patient-portal/src/content/visits-copy.ts:203 / `copy.compose.request_alternative.placeholder` | e.g. mornings, or after next week | Por ejemplo, por las mañanas o después de la próxima semana |
-| apps/patient-portal/src/content/visits-copy.ts:204 / `copy.compose.request_alternative.confirm` | Send request | Enviar solicitud |
-| apps/patient-portal/src/content/visits-copy.ts:207 / `copy.compose.cancel.label` | Reason for cancelling (optional) | Motivo de la cancelación (opcional) |
-| apps/patient-portal/src/content/visits-copy.ts:208 / `copy.compose.cancel.placeholder` | Let your care team know why | Explica el motivo a tu equipo de atención |
-| apps/patient-portal/src/content/visits-copy.ts:209 / `copy.compose.cancel.confirm` | Confirm cancellation | Confirmar cancelación |
+| apps/patient-portal/src/content/visits-copy.ts:113 / `copy.chatHelp.title` | Need help with a visit? | ¿Necesitas ayuda con una cita? |
+| apps/patient-portal/src/content/visits-copy.ts:115 / `copy.chatHelp.description` | Open chat for general guidance. Use Visits to choose or change appointment times. | Abre el chat para orientación general. Usa Citas para elegir o cambiar los horarios. |
+| apps/patient-portal/src/content/visits-copy.ts:116 / `copy.chatHelp.open` | Open chat | Abrir chat |
+| apps/patient-portal/src/content/visits-copy.ts:118 / `copy.minutes` | min | min |
+| apps/patient-portal/src/content/visits-copy.ts:119 / `copy.preparationNotes` | Preparation notes | Notas de preparación |
+| apps/patient-portal/src/content/visits-copy.ts:120 / `copy.upcomingSummary.one` | upcoming visit | próxima cita |
+| apps/patient-portal/src/content/visits-copy.ts:120 / `copy.upcomingSummary.other` | upcoming visits | próximas citas |
+| apps/patient-portal/src/content/visits-copy.ts:122 / `copy.types.follow_up` | Follow-up | Seguimiento |
+| apps/patient-portal/src/content/visits-copy.ts:123 / `copy.types.initial` | First visit | Primera consulta |
+| apps/patient-portal/src/content/visits-copy.ts:124 / `copy.types.routine` | Routine check | Revisión de rutina |
+| apps/patient-portal/src/content/visits-copy.ts:125 / `copy.types.urgent` | Urgent | Urgente |
+| apps/patient-portal/src/content/visits-copy.ts:126 / `copy.types.pre_op` | Pre-operative | Preoperatoria |
+| apps/patient-portal/src/content/visits-copy.ts:128 / `copy.offerTitle` | Your clinician offered these times | Tu profesional clínico ofreció estos horarios |
+| apps/patient-portal/src/content/visits-copy.ts:129 / `copy.choose` | Choose this time | Elegir este horario |
+| apps/patient-portal/src/content/visits-copy.ts:131 / `copy.offerDecline.label` | Reason for declining (optional) | Motivo del rechazo (opcional) |
+| apps/patient-portal/src/content/visits-copy.ts:132 / `copy.offerDecline.placeholder` | Let your care team know why | Explica el motivo a tu equipo de atención |
+| apps/patient-portal/src/content/visits-copy.ts:133 / `copy.offerDecline.confirm` | Decline offer | Rechazar propuesta |
+| apps/patient-portal/src/content/visits-copy.ts:135 / `copy.declineOffer` | Decline these times | Rechazar estos horarios |
+| apps/patient-portal/src/content/visits-copy.ts:136 / `copy.differentTimes` | Request different times | Solicitar otros horarios |
+| apps/patient-portal/src/content/visits-copy.ts:137 / `copy.title` | Visits | Citas |
+| apps/patient-portal/src/content/visits-copy.ts:138 / `copy.subtitle` | Review and confirm appointments from your care team. | Revisa y confirma las citas propuestas por tu equipo de atención. |
+| apps/patient-portal/src/content/visits-copy.ts:139 / `copy.loading` | Loading your visits... | Cargando tus citas... |
+| apps/patient-portal/src/content/visits-copy.ts:140 / `copy.loadingSettings` | Loading your visit settings... | Cargando la configuración de tus citas... |
+| apps/patient-portal/src/content/visits-copy.ts:141 / `copy.loadError` | Could not load your visits | No se pudieron cargar tus citas |
+| apps/patient-portal/src/content/visits-copy.ts:142 / `copy.loadErrorDetail` | Please try loading your visits again. | Intenta cargar tus citas de nuevo. |
+| apps/patient-portal/src/content/visits-copy.ts:144 / `copy.actionError` | Could not update this visit. Refresh your visits and try again. | No se pudo actualizar esta cita. Actualiza tus citas e inténtalo de nuevo. |
+| apps/patient-portal/src/content/visits-copy.ts:146 / `copy.conflictError` | This time overlaps another booked visit. Choose another time or ask your care team for different times. | Este horario se empalma con otra cita programada. Elige otro horario o solicita otros horarios a tu equipo de atención. |
+| apps/patient-portal/src/content/visits-copy.ts:148 / `copy.expiredError` | This offer has expired. Refresh your visits to see the available times. | Esta propuesta venció. Actualiza tus citas para ver los horarios disponibles. |
+| apps/patient-portal/src/content/visits-copy.ts:150 / `copy.unavailableError` | This appointment is no longer available. Refresh your visits before trying again. | Esta cita ya no está disponible. Actualiza tus citas antes de intentarlo de nuevo. |
+| apps/patient-portal/src/content/visits-copy.ts:152 / `copy.pastError` | This appointment time has passed. Refresh your visits and choose a future time. | El horario de esta cita ya pasó. Actualiza tus citas y elige un horario futuro. |
+| apps/patient-portal/src/content/visits-copy.ts:153 / `copy.availableUntil` | Available until | Disponible hasta |
+| apps/patient-portal/src/content/visits-copy.ts:155 / `copy.responseSavedRefreshError` | Your response was saved, but the latest visits could not be loaded. Refresh your visits to check the full offer. | Tu respuesta se guardó, pero no se pudieron cargar las citas más recientes. Actualiza tus citas para revisar la propuesta completa. |
+| apps/patient-portal/src/content/visits-copy.ts:157 / `copy.expiredDetail` | This time is no longer available. Your care team can offer new times. | Este horario ya no está disponible. Tu equipo de atención puede ofrecer nuevos horarios. |
+| apps/patient-portal/src/content/visits-copy.ts:158 / `copy.retry` | Try again | Intentar de nuevo |
+| apps/patient-portal/src/content/visits-copy.ts:159 / `copy.refreshVisits` | Refresh visits | Actualizar citas |
+| apps/patient-portal/src/content/visits-copy.ts:161 / `copy.fallback` | Your saved timezone is unavailable. Times are shown in UTC. | Tu zona horaria guardada no está disponible. Los horarios se muestran en UTC. |
+| apps/patient-portal/src/content/visits-copy.ts:162 / `copy.emptyTitle` | No visits yet | Aún no tienes citas |
+| apps/patient-portal/src/content/visits-copy.ts:164 / `copy.emptyDetail` | When your clinician proposes a visit, it will appear here for you to accept, decline, or request a different time. | Cuando tu profesional clínico proponga una cita, aparecerá aquí para que la aceptes, la rechaces o solicites otro horario. |
+| apps/patient-portal/src/content/visits-copy.ts:165 / `copy.proposed` | Awaiting your response | Esperando tu respuesta |
+| apps/patient-portal/src/content/visits-copy.ts:166 / `copy.upcoming` | Upcoming | Próximas citas |
+| apps/patient-portal/src/content/visits-copy.ts:167 / `copy.waiting` | Waiting on your care team | Esperando a tu equipo de atención |
+| apps/patient-portal/src/content/visits-copy.ts:168 / `copy.past` | Past &amp; other | Citas pasadas y otras |
+| apps/patient-portal/src/content/visits-copy.ts:169 / `copy.with` | With | Con |
+| apps/patient-portal/src/content/visits-copy.ts:170 / `copy.atClinic` | (clinic: string) =&gt; `at ${clinic}` | (clinic: string) =&gt; `en ${clinic}` |
+| apps/patient-portal/src/content/visits-copy.ts:171 / `copy.note` | Your note: | Tu nota: |
+| apps/patient-portal/src/content/visits-copy.ts:172 / `copy.writtenInEnglish` | Written in English by your care team | Escrito en inglés por tu equipo de atención |
+| apps/patient-portal/src/content/visits-copy.ts:173 / `copy.writtenInSpanish` | Written in Spanish by your care team | Escrito en español por tu equipo de atención |
+| apps/patient-portal/src/content/visits-copy.ts:175 / `copy.cancelledByCare` | Your care team cancelled this visit. | Tu equipo de atención canceló esta cita. |
+| apps/patient-portal/src/content/visits-copy.ts:176 / `copy.cancelReasonLabel` | Reason: | Motivo: |
+| apps/patient-portal/src/content/visits-copy.ts:178 / `copy.cancelReasons.clinician_unavailable` | Your clinician is unavailable | Tu profesional clínico no está disponible |
+| apps/patient-portal/src/content/visits-copy.ts:179 / `copy.cancelReasons.clinic_closed` | The clinic is closed | La clínica está cerrada |
+| apps/patient-portal/src/content/visits-copy.ts:180 / `copy.cancelReasons.patient_request` | You asked to cancel | Pediste cancelar la cita |
+| apps/patient-portal/src/content/visits-copy.ts:181 / `copy.cancelReasons.scheduling_error` | The visit was scheduled by mistake | La cita se programó por error |
+| apps/patient-portal/src/content/visits-copy.ts:182 / `copy.cancelReasons.other` | Other reason | Otro motivo |
+| apps/patient-portal/src/content/visits-copy.ts:184 / `copy.accept` | Accept | Aceptar |
+| apps/patient-portal/src/content/visits-copy.ts:185 / `copy.decline` | Decline | Rechazar |
+| apps/patient-portal/src/content/visits-copy.ts:186 / `copy.cancel` | Cancel | Cancelar |
+| apps/patient-portal/src/content/visits-copy.ts:187 / `copy.cancelVisit` | Cancel visit | Cancelar cita |
+| apps/patient-portal/src/content/visits-copy.ts:188 / `copy.back` | Back | Volver |
+| apps/patient-portal/src/content/visits-copy.ts:189 / `copy.request` | Request a different time | Solicitar otro horario |
+| apps/patient-portal/src/content/visits-copy.ts:190 / `copy.invalidDate` | Appointment time unavailable | Horario de la cita no disponible |
+| apps/patient-portal/src/content/visits-copy.ts:192 / `copy.statuses.withdrawn` | Withdrawn | Retirada |
+| apps/patient-portal/src/content/visits-copy.ts:193 / `copy.statuses.expired` | Expired | Vencida |
+| apps/patient-portal/src/content/visits-copy.ts:194 / `copy.statuses.proposed` | Proposed | Propuesta |
+| apps/patient-portal/src/content/visits-copy.ts:195 / `copy.statuses.confirmed` | Confirmed | Confirmada |
+| apps/patient-portal/src/content/visits-copy.ts:196 / `copy.statuses.scheduled` | Scheduled | Programada |
+| apps/patient-portal/src/content/visits-copy.ts:197 / `copy.statuses.declined` | Declined | Rechazada |
+| apps/patient-portal/src/content/visits-copy.ts:198 / `copy.statuses.alternative_requested` | Change requested | Cambio solicitado |
+| apps/patient-portal/src/content/visits-copy.ts:199 / `copy.statuses.cancelled` | Cancelled | Cancelada |
+| apps/patient-portal/src/content/visits-copy.ts:200 / `copy.statuses.completed` | Completed | Completada |
+| apps/patient-portal/src/content/visits-copy.ts:201 / `copy.statuses.no_show` | Missed | No asististe |
+| apps/patient-portal/src/content/visits-copy.ts:205 / `copy.compose.request_alternative.label` | What times work better? (optional) | ¿Qué horarios te convienen más? (opcional) |
+| apps/patient-portal/src/content/visits-copy.ts:207 / `copy.compose.request_alternative.placeholder` | e.g. mornings, or after next week | Por ejemplo, por las mañanas o después de la próxima semana |
+| apps/patient-portal/src/content/visits-copy.ts:208 / `copy.compose.request_alternative.confirm` | Send request | Enviar solicitud |
+| apps/patient-portal/src/content/visits-copy.ts:211 / `copy.compose.cancel.label` | Reason for cancelling (optional) | Motivo de la cancelación (opcional) |
+| apps/patient-portal/src/content/visits-copy.ts:212 / `copy.compose.cancel.placeholder` | Let your care team know why | Explica el motivo a tu equipo de atención |
+| apps/patient-portal/src/content/visits-copy.ts:213 / `copy.compose.cancel.confirm` | Confirm cancellation | Confirmar cancelación |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:39 / `copy.offerPrompt` | Would you like me to note this for your care team? I’ll ask a few quick questions here. | ¿Quieres que lo anote para tu equipo de atención? Te haré unas preguntas rápidas aquí. |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:39 / `copy.offerYes` | Yes, let’s do it | Sí, hagámoslo |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:39 / `copy.offerNo` | Not now | Ahora no |

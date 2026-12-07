@@ -5,13 +5,13 @@
   "scope": "exact paired interface copy only; no professional translation or clinical validation",
   "evidence": "spanish-interface-wording-2026-10-22.md",
   "snapshot": {
-    "row_count": 698,
-    "pairs_sha256": "308eeee30141e5d20f255a93329bac906c62dc4a51608188aee544ec9e16c3aa",
+    "row_count": 700,
+    "pairs_sha256": "f0cd456033bf8b02f15fe17e59d22be50447943ce95804edd47b74bd7c0f7650",
     "source_sha256": {
       "apps/patient-portal/src/content/chat-copy.ts": "df304664da5b8b6e1e4d8090d2dac3afce3c6b5576422f1c259026c9d0391ab9",
       "apps/patient-portal/src/content/care-team-copy.ts": "043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9",
       "apps/patient-portal/src/content/symptom-history-copy.ts": "ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e",
-      "apps/patient-portal/src/content/visits-copy.ts": "f757d83730909d6a74f3ec372db59a018d9c522e7b351680042f53e4e3efca41",
+      "apps/patient-portal/src/content/visits-copy.ts": "fa0356953d0ce73cd004f470a4788dbdcdd2ce277f9bd22e7e0e672bdd043783",
       "apps/patient-portal/src/content/symptom-intake-copy.ts": "96e85505b24ed7566cc8ddab06e69784bf220b92ce529752400a5079cb827697",
       "apps/patient-portal/src/content/medication-confirmation-copy.ts": "eeea959753c65c6c5efdec12daf9eb2a72070fce236c42deebbdb40138c8756c",
       "apps/patient-portal/src/content/reply-sources-copy.ts": "4c51318bbb6d181aa343bf8f496feedacb58032f5870fce18179d6fb2a824fda",
@@ -64,6 +64,11 @@
     {
       "date": "2026-12-07",
       "scope": "symptom report severity label: one changed symptom_report_presenter.py pair (0 to 10 became 1 to 10 in both languages); no corrections",
+      "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
+    },
+    {
+      "date": "2026-12-07",
+      "scope": "visit offer notes: two new visits-copy.ts pairs (note written-in-English and written-in-Spanish labels); the reviewed-translation labels reuse existing care-conversation pairs; no corrections",
       "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
     }
   ]

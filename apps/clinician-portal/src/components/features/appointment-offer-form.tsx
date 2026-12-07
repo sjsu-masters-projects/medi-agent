@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Input } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
-import { proposeAppointmentOffer, type BusyInterval } from "@/services/appointments";
+import { previewOfferNote, proposeAppointmentOffer, type BusyInterval } from "@/services/appointments";
 import {
   appointmentTimeToUtc,
   formatSchedulingClock,
@@ -13,6 +13,7 @@ import {
 import { formatBusyRange } from "@/utils/schedule";
 import { getScheduleConflicts, type ScheduleConflict } from "@/utils/appointment-conflicts";
 import type { Appointment } from "@/types";
+import { confirmedTranslationFor, ReplyPreview, sendBlocker, useReplyPreview } from "./reply-preview";
 import { getAppointmentErrorCode } from "../../../../../packages/shared/src/utils/appointment-errors";
 
 interface Props {
@@ -50,6 +51,14 @@ export function AppointmentOfferForm({
     previous?.appointmentType ?? "follow_up",
   );
   const [error, setError] = useState("");
+  // The patient reads the note in their own language: preview it and confirm before sending,
+  // the same way a care-team reply is confirmed. A patient who reads English needs nothing.
+  const requestPreview = useCallback(
+    (text: string) => previewOfferNote(token, careTeamId, text),
+    [token, careTeamId],
+  );
+  const preview = useReplyPreview(requestPreview, reason);
+  const previewBlocker = sendBlocker(preview.state, reason, preview.confirmed);
   // One entry per slot input; a non-null entry is that slot's unresolved schedule conflict.
   const [conflicts, setConflicts] = useState<(ScheduleConflict | null)[]>([]);
   const blocked = conflicts.some(Boolean);
@@ -99,7 +108,7 @@ export function AppointmentOfferForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (disabled || pending.current || blocked) return;
+    if (disabled || pending.current || blocked || previewBlocker) return;
     setError("");
     let slots: string[];
     try {
@@ -128,6 +137,8 @@ export function AppointmentOfferForm({
         appointment_type: type,
         reason: reason.trim() || undefined,
         location: location.trim() || undefined,
+        confirmed_reason_translation:
+          confirmedTranslationFor(preview.state, reason, preview.confirmed) ?? undefined,
       });
       if (active.current) onCreated(rows);
     } catch (failure) {
@@ -321,6 +332,14 @@ export function AppointmentOfferForm({
               onChange={(event) => setReason(event.target.value)}
             />
           </div>
+          <ReplyPreview
+            body={reason}
+            confirmed={preview.confirmed}
+            disabled={sending}
+            onConfirm={preview.setConfirmed}
+            onPreview={() => void preview.preview()}
+            state={preview.state}
+          />
         </div>
         <div className="shrink-0 space-y-2 border-t border-line bg-surface px-5 py-3">
           {error && (
@@ -332,6 +351,11 @@ export function AppointmentOfferForm({
               <span>{error}</span>
             </p>
           )}
+          {previewBlocker ? (
+            <p className="text-[13px] font-medium text-warn-ink" role="status">
+              {previewBlocker}
+            </p>
+          ) : null}
           {blocked ? (
             <p className="text-[13px] text-muted" id="offer-blocked-help">
               Change the conflicting time to send.
@@ -342,7 +366,7 @@ export function AppointmentOfferForm({
             type="submit"
             size="lg"
             fullWidth
-            disabled={blocked}
+            disabled={blocked || Boolean(previewBlocker)}
           >
             <Icon name="send" className="h-4 w-4" />
             {sending ? "Sending offer…" : "Send offer"}

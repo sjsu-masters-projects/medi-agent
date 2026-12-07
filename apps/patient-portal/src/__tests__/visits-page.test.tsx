@@ -848,3 +848,44 @@ describe("Clinic on visits", () => {
     expect(within(north).queryByText("at South Clinic")).not.toBeInTheDocument();
   });
 });
+
+describe("the clinician's offer note in the patient's language", () => {
+  const note = "Follow-up for muscle aches after the atorvastatin increase: repeat CK.";
+  const spanishNote = "Seguimiento por dolores musculares tras subir la atorvastatina: repetir CK.";
+  function spanishPatient() {
+    settings.profile = { preferredLanguage: "es-MX", timezone: "America/Los_Angeles" };
+  }
+  it("shows the reviewed translation labelled, with the original one tap away", () => {
+    spanishPatient();
+    hookState.visits = [makeVisit({ reason: note, reasonTranslation: spanishNote, reasonTranslationLocale: "es-MX", reasonTranslationModelId: "m", reasonLocale: "en-US" })];
+    render(<VisitsPage />);
+    expect(screen.getByText(spanishNote)).toBeInTheDocument();
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    expect(screen.getByText(/Traducido del inglés/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver original" }));
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText(spanishNote)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver traducción" }));
+    expect(screen.getByText(spanishNote)).toBeInTheDocument();
+  });
+  it("labels an older English note that has no translation", () => {
+    spanishPatient();
+    hookState.visits = [makeVisit({ reason: note, reasonLocale: "en-US" })];
+    render(<VisitsPage />);
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByText("Escrito en inglés por tu equipo de atención")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ver original" })).not.toBeInTheDocument();
+  });
+  it("leaves an English patient's note exactly as written", () => {
+    hookState.visits = [makeVisit({ reason: note, reasonLocale: "en-US" })];
+    render(<VisitsPage />);
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText(/Written in|Translated from|Traducido/)).not.toBeInTheDocument();
+  });
+  it("never uses a translation that is not in the patient's own language", () => {
+    hookState.visits = [makeVisit({ reason: note, reasonTranslation: spanishNote, reasonTranslationLocale: "es-MX", reasonLocale: "en-US" })];
+    render(<VisitsPage />);
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText(spanishNote)).not.toBeInTheDocument();
+  });
+});
