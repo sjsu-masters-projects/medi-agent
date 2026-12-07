@@ -112,25 +112,6 @@ jobs:
           docker build -t $IMAGE_PATH ./backend
           docker push $IMAGE_PATH
 
-      - name: Clean up old images
-        run: |
-          IMAGE_REPO="${REGION}-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/${SERVICE_NAME}"
-
-          gcloud artifacts docker images list \
-            "${IMAGE_REPO}" \
-            --include-tags \
-            --format="get(version)" \
-            --filter="NOT tags:latest" | sort -u | while read -r digest; do
-              if [ -z "${digest}" ]; then
-                continue
-              fi
-
-              echo "Deleting old image: $digest"
-              gcloud artifacts docker images delete \
-                "${IMAGE_REPO}@${digest}" \
-                --quiet
-          done
-
       - name: Deploy to Cloud Run
         env:
           CLOUD_TASKS_PROJECT: ${{ vars.CLOUD_TASKS_PROJECT }}
@@ -295,3 +276,27 @@ jobs:
             --service-account ${CLOUD_RUN_JOBS_RUNTIME_SA:-${RUNTIME_SERVICE_ACCOUNT}} \
             --set-env-vars ENVIRONMENT=production,GOOGLE_PROJECT_ID=${PROJECT_ID} \
             --set-secrets SUPABASE_URL=SUPABASE_URL:latest,SUPABASE_ANON_KEY=SUPABASE_ANON_KEY:latest,SUPABASE_SERVICE_ROLE_KEY=SUPABASE_SERVICE_ROLE_KEY:latest,SUPABASE_JWT_SECRET=SUPABASE_JWT_SECRET:latest
+
+      # Runs last so pruning can never block a release. A digest still referenced by another
+      # manifest (for example a build attestation or image index) is skipped, not fatal; the
+      # repository cleanup policy prunes anything left behind.
+      - name: Clean up old images
+        run: |
+          IMAGE_REPO="${REGION}-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/${SERVICE_NAME}"
+
+          gcloud artifacts docker images list \
+            "${IMAGE_REPO}" \
+            --include-tags \
+            --format="get(version)" \
+            --filter="NOT tags:latest" | sort -u | while read -r digest; do
+              if [ -z "${digest}" ]; then
+                continue
+              fi
+
+              echo "Deleting old image: $digest"
+              if ! gcloud artifacts docker images delete \
+                "${IMAGE_REPO}@${digest}" \
+                --quiet; then
+                echo "::warning::Kept ${digest}: it is still referenced by another manifest."
+              fi
+          done
