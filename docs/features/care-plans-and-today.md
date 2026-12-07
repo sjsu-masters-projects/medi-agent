@@ -58,6 +58,8 @@ review, publish and follow up.
 10. Another team sees only medication instruction fields and plan metadata, never private
     source documents; non-medication overlaps reveal the category only. The other team is
     always told. The patient never sees a conflict and keeps current activities meanwhile.
+    A reply to an "Ask the other team" question names the care team that answered, never
+    the asker (107).
 11. A departing team never stops medication or reminders. Unowned items read "Prescribed by
     Dr. X, no longer on your care team. Ask your care team before changing it." Review
     items go to remaining teams and, without patient detail, the clinic's admins. One
