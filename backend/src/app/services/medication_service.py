@@ -16,8 +16,6 @@ from uuid import UUID
 
 from supabase import Client
 
-from app.core.exceptions import ExternalServiceError, NotFoundError
-
 logger = logging.getLogger(__name__)
 
 
@@ -39,44 +37,3 @@ class MedicationService:
             query = query.eq("is_active", True)
         result = query.execute()
         return result.data or []
-
-    async def create_medication(self, patient_id: UUID, data: dict[str, Any]) -> Any:
-        """Create a new medication for a patient."""
-        row = {"patient_id": str(patient_id), **data}
-        result = self.db.table("medications").insert(row).execute()
-        if not result.data:
-            raise ExternalServiceError("Supabase", "Failed to create medication")
-        return result.data[0]
-
-    async def update_medication(
-        self, medication_id: UUID, patient_id: UUID, updates: dict[str, Any]
-    ) -> Any:
-        """Update a medication — only non-None fields are applied."""
-        clean = {k: v for k, v in updates.items() if v is not None}
-        if not clean:
-            return await self._get(medication_id, patient_id)
-
-        result = (
-            self.db.table("medications")
-            .update(clean)
-            .eq("id", str(medication_id))
-            .eq("patient_id", str(patient_id))
-            .execute()
-        )
-        if not result.data:
-            raise NotFoundError("Medication", str(medication_id))
-        return result.data[0]
-
-    async def _get(self, medication_id: UUID, patient_id: UUID) -> Any:
-        """Internal — fetch a single medication."""
-        result = (
-            self.db.table("medications")
-            .select("*")
-            .eq("id", str(medication_id))
-            .eq("patient_id", str(patient_id))
-            .single()
-            .execute()
-        )
-        if not result.data:
-            raise NotFoundError("Medication", str(medication_id))
-        return result.data

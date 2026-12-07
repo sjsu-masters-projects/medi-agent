@@ -17,10 +17,15 @@ from app.services.symptom_report_history_service import SymptomReportHistoryServ
 PATIENT_ROOT = "/api/v1/patients/me/symptom-history"
 
 
+def _mock_dependency() -> MagicMock:
+    """A FastAPI dependency override; a bare MagicMock would expose its own parameters."""
+    return MagicMock()
+
+
 @pytest.fixture
 def as_role():
     previous = dict(app.dependency_overrides)
-    app.dependency_overrides[get_db] = lambda: MagicMock()
+    app.dependency_overrides[get_db] = _mock_dependency
 
     def use(role):
         user = CurrentUser(id=uuid4(), email="synthetic@invalid.test", role=role)

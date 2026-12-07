@@ -404,7 +404,8 @@ class TestDeleteDocument:
         mock_supabase_db.rpc().execute.return_value = MagicMock(
             data={"removed": True, "replayed": True}
         )
-        assert client.delete(f"/api/v1/documents/{uuid4()}").status_code == 204
+        response = client.delete(f"/api/v1/documents/{uuid4()}")
+        assert response.status_code == 204
         mock_supabase_db.storage.from_().remove.assert_not_called()
 
     def test_invalid_storage_path_never_deletes_another_patients_object(
@@ -413,7 +414,8 @@ class TestDeleteDocument:
         mock_supabase_db.rpc().execute.return_value = MagicMock(
             data={"removed": True, "file_path": "another-patient/source.pdf"}
         )
-        assert client.delete(f"/api/v1/documents/{uuid4()}").status_code == 204
+        response = client.delete(f"/api/v1/documents/{uuid4()}")
+        assert response.status_code == 204
         mock_supabase_db.storage.from_().remove.assert_not_called()
 
     def test_eligibility_comes_from_the_same_database_contract(
@@ -433,8 +435,10 @@ class TestDeleteDocument:
             id=uuid4(), email="c@example.test", role="clinician"
         )
         try:
-            assert client.delete(f"/api/v1/documents/{uuid4()}").status_code == 403
-            assert client.get(f"/api/v1/documents/{uuid4()}/removal").status_code == 403
+            removal = client.delete(f"/api/v1/documents/{uuid4()}")
+            eligibility = client.get(f"/api/v1/documents/{uuid4()}/removal")
+            assert removal.status_code == 403
+            assert eligibility.status_code == 403
             mock_supabase_db.rpc.assert_not_called()
         finally:
             app.dependency_overrides.clear()

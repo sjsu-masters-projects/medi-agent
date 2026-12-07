@@ -46,8 +46,8 @@ authlib>=1.9.1
 joserfc>=1.7.6
 # SEC-004: ASN.1 decoder fixes reported by the blocking audit.
 pyasn1>=0.6.5
-dnspython>=2.9.0
-filelock>=4.2.1
+dnspython>=2.9.2
+filelock>=4.3.0
 setuptools>=84.1.0
 
 # -- Voice --

@@ -1149,7 +1149,6 @@ async def _process_chat_message(
         assistant_intent = "general"
         assistant_urgency = "routine"
         escalation_required = False
-        override_rule = None
         route = "triage"
         symptom_offer = False
 

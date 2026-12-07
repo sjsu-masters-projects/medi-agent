@@ -53,7 +53,6 @@ def test_all_expected_routes_registered():
     }
     expected_meds = {
         "/api/v1/medications/",
-        "/api/v1/medications/{medication_id}",
         "/api/v1/obligations/",
         "/api/v1/obligations/{obligation_id}",
         "/api/v1/adherence/",

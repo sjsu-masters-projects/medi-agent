@@ -69,7 +69,6 @@ _INSTRUCTION = (
 )
 
 _active: set[tuple[str, str]] = set()
-_running = 0
 _tasks: set[asyncio.Task[str]] = set()
 
 
@@ -129,16 +128,14 @@ async def refresh_summary(
     generate: Generate | None = None,
 ) -> str:
     """Update one conversation's summary if due. Returns an outcome name; never raises."""
-    global _running
     started = time.monotonic()
     key = (patient_id, session_id)
     outcome = "failed"
     if not settings.conversation_summary_ai_enabled:
         return "disabled"
-    if key in _active or _running >= MAX_CONCURRENT:
+    if key in _active or len(_active) >= MAX_CONCURRENT:
         return "busy"
     _active.add(key)
-    _running += 1
     try:
         async with asyncio.timeout(RUN_SECONDS):
             outcome = await _refresh(
@@ -153,7 +150,6 @@ async def refresh_summary(
         outcome = "timeout" if isinstance(exc, TimeoutError) else categorize_llm_failure(exc)
     finally:
         _active.discard(key)
-        _running -= 1
         log_event(
             logger,
             "conversation_summary.run",

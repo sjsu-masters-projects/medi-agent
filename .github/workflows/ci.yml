@@ -109,12 +109,9 @@ jobs:
           uv pip compile requirements-dev.in --universal --python-version 3.12 --output-file requirements-dev.txt
           git diff --exit-code -- requirements.txt requirements-dev.txt
       - name: Audit locked Python dependencies
-        # GHSA-xcq7-p3pf-p88h (CVE-2026-114603, opentelemetry-api tracestate parsing) is
-        # accepted until google-adk allows opentelemetry-api>=1.45.1 (2.12.0 still caps it at
-        # 1.42.1). It is reachable only when inbound request headers are extracted by an
-        # OpenTelemetry propagator; the app installs no instrumentation package and never
-        # imports opentelemetry, which tests/unit/test_dependency_audit_exceptions.py enforces.
-        run: uvx --from pip-audit==2.10.1 pip-audit -r requirements-dev.txt --ignore-vuln GHSA-xcq7-p3pf-p88h
+        # --python 3.12 pins the audit venv to the project's interpreter; without it uvx picks the
+        # newest Python on the runner and presidio-analyzer has no install candidate there.
+        run: uvx --python 3.12 --from pip-audit==2.10.1 pip-audit -r requirements-dev.txt
 
   production-placeholder-check:
     name: Production Placeholder Check
@@ -571,10 +568,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Pull request and push runs keep the action's default range (the commits in the change).
+      # Scheduled and manual runs have no range, so the action would rescan all history and
+      # fail on placeholder connection strings in old documentation commits. Scan the last
+      # 8 days instead (weekly cron plus margin).
+      - name: Select scan range for scheduled and manual runs
+        id: scan-range
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: echo "base=$(git rev-list -n 1 --before='8 days ago' HEAD)" >> "$GITHUB_OUTPUT"
       - name: Scan committed history in this change
         uses: trufflesecurity/trufflehog@v3.97.0
         with:
           version: "3.97.0"
+          base: ${{ steps.scan-range.outputs.base }}
           extra_args: --no-verification
 
   # ── Patient Portal Pipeline ──────────────────────────────

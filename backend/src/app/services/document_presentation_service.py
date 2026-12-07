@@ -63,7 +63,7 @@ class DocumentPresentationService:
                 if saved.matches_source(source, locale):
                     return saved, True
             except (ValueError, KeyError, TypeError):
-                pass
+                pass  # A saved presentation that no longer validates is regenerated below.
         presentation = await ExplanationService().present(source, locale)
         payload: dict[str, Any] = {
             "document_id": str(document_id),
