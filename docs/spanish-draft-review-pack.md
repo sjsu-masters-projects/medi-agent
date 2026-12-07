@@ -38,11 +38,11 @@ Install the clinician portal's locked dependencies first for the TypeScript pars
 
 | Source | SHA-256 |
 | --- | --- |
-| [apps/patient-portal/src/content/chat-copy.ts](../apps/patient-portal/src/content/chat-copy.ts) | `68a36cfc9b2fd6a4724fb0f60b3f29ae0f66d83bc367d332363db6192af39d9a` |
+| [apps/patient-portal/src/content/chat-copy.ts](../apps/patient-portal/src/content/chat-copy.ts) | `df304664da5b8b6e1e4d8090d2dac3afce3c6b5576422f1c259026c9d0391ab9` |
 | [apps/patient-portal/src/content/care-team-copy.ts](../apps/patient-portal/src/content/care-team-copy.ts) | `043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9` |
 | [apps/patient-portal/src/content/symptom-history-copy.ts](../apps/patient-portal/src/content/symptom-history-copy.ts) | `ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e` |
 | [apps/patient-portal/src/content/visits-copy.ts](../apps/patient-portal/src/content/visits-copy.ts) | `fa0356953d0ce73cd004f470a4788dbdcdd2ce277f9bd22e7e0e672bdd043783` |
-| [apps/patient-portal/src/content/symptom-intake-copy.ts](../apps/patient-portal/src/content/symptom-intake-copy.ts) | `db7dd157dc4b78c14a723c2622f34729cca50ff92837150308955c783e34dd8b` |
+| [apps/patient-portal/src/content/symptom-intake-copy.ts](../apps/patient-portal/src/content/symptom-intake-copy.ts) | `96e85505b24ed7566cc8ddab06e69784bf220b92ce529752400a5079cb827697` |
 | [apps/patient-portal/src/content/medication-confirmation-copy.ts](../apps/patient-portal/src/content/medication-confirmation-copy.ts) | `eeea959753c65c6c5efdec12daf9eb2a72070fce236c42deebbdb40138c8756c` |
 | [apps/patient-portal/src/content/reply-sources-copy.ts](../apps/patient-portal/src/content/reply-sources-copy.ts) | `4c51318bbb6d181aa343bf8f496feedacb58032f5870fce18179d6fb2a824fda` |
 | [apps/patient-portal/src/app/(app)/profile/profile-copy.ts](../apps/patient-portal/src/app/%28app%29/profile/profile-copy.ts) | `a8df7495058e93e633c6adb8f75bc7958c7226dbe72820d7734f70ba1a0e2bcc` |
@@ -53,7 +53,7 @@ Install the clinician portal's locked dependencies first for the TypeScript pars
 | [backend/src/app/services/appointment_calendar.py](../backend/src/app/services/appointment_calendar.py) | `321826d7839e1e15f867e02cebfc8555c71a95cf9ff030825f5ea4d7ed7bb569` |
 | [backend/src/app/services/email_service.py](../backend/src/app/services/email_service.py) | `8ff3f52ed394057bfb4e9121b2fb65523939ec5cc5a18de97b0770a049b328bb` |
 
-## Review list (699 paired rows)
+## Review list (700 paired rows)
 
 Every listed pair is covered by the matching project-scope review receipt.
 Use the source key to identify duplicate declaration/accessor entries
@@ -119,7 +119,7 @@ across screens; do not infer that similar strings have the same clinical context
 | apps/patient-portal/src/content/chat-copy.ts:159 / `getChatControlsCopy.originalUnknown` | Original message · language not recorded | Mensaje original · idioma no registrado |
 | apps/patient-portal/src/content/chat-copy.ts:159 / `getChatControlsCopy.live` | Live response | Respuesta en curso |
 | apps/patient-portal/src/content/chat-copy.ts:159 / `getChatControlsCopy.listen` | Listen | Escuchar |
-| apps/patient-portal/src/content/chat-copy.ts:160 / `getChatControlsCopy.humanOriginal` | Messages appear as written, without automatic translation. | Los mensajes se muestran tal como se escribieron, sin traducción automática. |
+| apps/patient-portal/src/content/chat-copy.ts:160 / `getChatControlsCopy.humanOriginal` | Your messages are sent as you write them. If your care team writes in another language, you will see a reviewed translation and can view the original. | Tus mensajes se envían tal como los escribes. Si tu equipo escribe en otro idioma, verás una traducción revisada y podrás ver el original. |
 | apps/patient-portal/src/content/chat-copy.ts:162 / `getChatControlsCopy.sending` | Sending… | Enviando… |
 | apps/patient-portal/src/content/chat-copy.ts:162 / `getChatControlsCopy.notSent` | Not sent | No se envió |
 | apps/patient-portal/src/content/chat-copy.ts:162 / `getChatControlsCopy.retrySend` | Retry | Reintentar |
@@ -447,6 +447,7 @@ across screens; do not infer that similar strings have the same clinical context
 | apps/patient-portal/src/content/symptom-intake-copy.ts:63 / `copy.continue` | Continue | Continuar |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:64 / `copy.needAnswer` | Answer or choose I don’t know / Prefer not to answer | Responde o elige No sé / Prefiero no responder |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:65 / `copy.severityHint` | (rating: number) =&gt; `You wrote: “${rating} out of 10”` | (rating: number) =&gt; `Escribiste: «${rating} de 10»` |
+| apps/patient-portal/src/content/symptom-intake-copy.ts:66 / `copy.chooseOption` | Choose an option | Elige una opción |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:66 / `copy.fromList` | From your medication list | De tu lista de medicamentos |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:66 / `copy.otherProduct` | Other medicine or product | Otro medicamento o producto |
 | apps/patient-portal/src/content/symptom-intake-copy.ts:66 / `copy.noProduct` | No, no medicine concerns me | No, ningún medicamento me preocupa |

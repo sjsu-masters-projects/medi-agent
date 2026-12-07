@@ -16,7 +16,10 @@ clinician Alerts), and selective email. Synthetic data only; `en-US` and `es-MX`
   clinician `/alerts`) with All or Unread, mark read and mark all read. Clinicians also
   get "Needs attention" (action items) and History with category filters. Items link to
   the exact visit, document, plan or conversation. Pre-conversation one-way messages sit
-  in a collapsed "Earlier messages" section of clinician Messages.
+  in a collapsed "Earlier messages" section of clinician Messages. The patient's
+  historical care-team messages leave out the notices written for clinicians (chat
+  escalations, confirmed-symptom hand-offs, high-severity draft answers and possible
+  medication errors); clinicians still see them.
 - **Email:** account recovery and clinician invitations, plus opt-in notices for
   appointments, unread messages, published plans, records needing patient action and
   (clinicians only) grouped review reminders. The address, a verification code and the
@@ -31,6 +34,9 @@ clinician Alerts), and selective email. Synthetic data only; `en-US` and `es-MX`
    active patient/clinician link atomically in the database. A reassigned or revoked pair
    loses read and send; nothing transfers silently. Denials are neutral and reveal
    nothing about other people. Private threads follow only the addressed conversation.
+   In the one-way `clinician_messages` table a patient may read only messages written to
+   her, never the notices alerting writes for her clinicians, and may change nothing
+   (migration 109). A new alert subject goes in that policy and the backend notice list.
 3. **Send is idempotent.** Body trimmed, non-empty, at most 4000 characters, with a client
    `client_message_id`. The same sender and key returns the same saved message; a changed
    body or thread under that key is rejected. Sender identity is never client-supplied.
@@ -126,12 +132,14 @@ automatic AI replies, broadcast to all linked clinicians, real-time presence.
   `notification_centre_service.py`, `email_service.py`, `email_invitation_service.py`,
   `email_templates.py`; `clients/resend.py`.
 - Migrations `048` (conversations), `051` to `056` and `075` (notification centre), `053`
-  (deletion), `057`/`058` (email), `068`/`088` (translation).
+  (deletion), `057`/`058` (email), `068`/`088` (translation), `109` (`clinician_messages`
+  browser access).
 - Both portals: `components/features/care-conversations.tsx`, `notification-centre.tsx`,
   `email-preferences.tsx`, `password-recovery-form.tsx`; clinician `email-invitations.tsx`.
 - Email templates and installation: [email templates](../email-templates/README.md).
 - Tests: `backend/tests/integration/test_care_conversation_postgres.py`,
-  `test_notification_centre_postgres.py`, `test_email_postgres.py` (real PostgreSQL),
+  `test_notification_centre_postgres.py`, `test_email_postgres.py`,
+  `test_clinician_messages_rls_postgres.py` (real PostgreSQL),
   `tests/integration/routers/test_{care_conversations,notification_centre,email}_api.py`,
   `tests/unit/services/test_{care_conversation,notification_centre,email}_service.py`.
 

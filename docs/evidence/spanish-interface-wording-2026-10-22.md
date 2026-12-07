@@ -204,6 +204,35 @@ branch of `intakeErrorCopy`, was reviewed in the same pass. No corrections were 
 The receipt was renewed after this comparison under the existing requester-accepted
 project review method. It is not professional translation or clinical validation.
 
+## Addendum: symptom intake wording fixes (December 7)
+
+One new paired row in `apps/patient-portal/src/content/symptom-intake-copy.ts` and two
+strings outside the inventory were compared for meaning, tú register and who confirms.
+No corrections were needed.
+
+| Source/key | Review | Accepted Spanish |
+| --- | --- | --- |
+| `chooseOption` | Accurate; a placeholder, not an answer | Elige una opción |
+| Intake preview summary, medicine picked from the patient's list (outside inventory) | Accurate; the patient confirms, no clinician verification is claimed | Medicamento de tu lista, confirmado por ti |
+| Typed product summary line (outside inventory) | Unchanged | Producto reportado por el paciente — sin verificar |
+
+The receipt was renewed after this comparison under the existing requester-accepted
+project review method. It is not professional translation or clinical validation.
+
+## Addendum: care-team conversation notice (December 7)
+
+One paired row in `apps/patient-portal/src/content/chat-copy.ts` (`humanOriginal`) was
+replaced because the old text said messages are never translated, while a care-team reply
+written in another language shows a reviewed translation with "Ver original". The new
+wording was compared for meaning, tú register and who writes what. No corrections were needed.
+
+| Source/key | Review | Accepted Spanish |
+| --- | --- | --- |
+| `humanOriginal` | Accurate; the patient's messages stay as written, and a care-team reply in another language is a reviewed translation with the original available | Tus mensajes se envían tal como los escribes. Si tu equipo escribe en otro idioma, verás una traducción revisada y podrás ver el original. |
+
+The receipt was renewed after this comparison under the existing requester-accepted
+project review method.
+
 ## Addendum: visit offer notes (December 7)
 
 Two new paired rows in `apps/patient-portal/src/content/visits-copy.ts` label a care-team

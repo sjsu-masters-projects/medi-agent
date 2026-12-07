@@ -17,7 +17,7 @@ from app.core.exceptions import AuthorizationError, ValidationError
 from app.intake.conversation import interpret, reports_no_other_products, source_suggestions
 from app.intake.library import Bundle, Question, load_library, select_question, validate_value
 from app.intake.preview import retrieve_context, summarize, verify_context
-from app.intake.record_candidates import active_medications, listed, record_value
+from app.intake.record_candidates import active_medications, display_frequency, listed, record_value
 from app.models.auth import CurrentUser
 from app.models.symptom_intake import (
     IntakeAnswer,
@@ -134,7 +134,35 @@ class SymptomIntakeService:
             except ValidationError:
                 # The draft result is authoritative; the patient can still type a medicine.
                 medications = []
-        return {**response, "medications": listed(medications, str(response.get("locale")))}
+        locale = str(response.get("locale"))
+        preview = response.get("preview")
+        if isinstance(preview, dict) and response.get("status") in {
+            "collecting",
+            "ready_for_confirmation",
+        }:
+            response = {**response, "preview": await self._localized_context(preview, locale)}
+        return {**response, "medications": listed(medications, locale)}
+
+    async def _localized_context(self, preview: dict[str, Any], locale: str) -> dict[str, Any]:
+        """Display-only frequency for the record context. The saved context stays as retrieved,
+        because confirmation compares it with the current record."""
+        context = preview.get("context")
+        shown = context.get("medications") if isinstance(context, dict) else None
+        if not isinstance(context, dict) or not isinstance(shown, list) or not shown:
+            return preview
+        ids = [str(m["source_id"]) for m in shown if isinstance(m, dict) and m.get("source_id")]
+        try:
+            records = {
+                str(m["id"]): m for m in await active_medications(self.db, str(self.actor.id), ids)
+            }
+        except ValidationError:
+            records = {}
+        localized = []
+        for med in shown:
+            record = records.get(str(med.get("source_id"))) if isinstance(med, dict) else None
+            frequency = display_frequency(record or med, locale) if isinstance(med, dict) else ""
+            localized.append({**med, "display_frequency": frequency} if frequency else med)
+        return {**preview, "context": {**context, "medications": localized}}
 
     async def report(self, report_id: UUID) -> dict[str, Any]:
         report = cast(dict[str, Any], await self._call("report", {"report_id": str(report_id)}))
@@ -499,30 +527,39 @@ class SymptomIntakeService:
         context = await retrieve_context(self.db, row)
         summary = summarize(row, bundle)
         product = row["answers"].get("product", {})
+        from_list = product.get("provenance") == "record_confirmed"
         if product.get("state") == "answered" and product.get("value", {}).get("concern") is True:
             name = str(product["value"].get("name", ""))
             matched = any(
                 str(m.get("name", "")).strip().casefold() == name.strip().casefold()
                 for m in context.get("medications", [])
             )
-            label = (
-                (
-                    "Producto reportado por el paciente — sin verificar"
-                    if matched
-                    else "Producto reportado por el paciente, no encontrado en la lista actual — sin verificar"
+            if from_list:
+                label = (
+                    "Medicamento de tu lista, confirmado por ti"
+                    if row["locale"] == "es-MX"
+                    else "Medicine from your list, confirmed by you"
                 )
-                if row["locale"] == "es-MX"
-                else (
-                    "Patient-reported product — unverified"
-                    if matched
-                    else "Patient-reported product, not on the current medication list — unverified"
+            else:
+                label = (
+                    (
+                        "Producto reportado por el paciente — sin verificar"
+                        if matched
+                        else "Producto reportado por el paciente, no encontrado en la lista actual — sin verificar"
+                    )
+                    if row["locale"] == "es-MX"
+                    else (
+                        "Patient-reported product — unverified"
+                        if matched
+                        else "Patient-reported product, not on the current medication list — unverified"
+                    )
                 )
-            )
             summary += f"\n{label}: {name}"
         concomitant = row["answers"].get("concomitant", {})
-        if concomitant.get("state") == "answered" and not reports_no_other_products(
+        extra_products = concomitant.get("state") == "answered" and not reports_no_other_products(
             concomitant.get("value")
-        ):
+        )
+        if extra_products:
             summary += "\n" + (
                 "Los productos y cambios adicionales son reportados por el paciente, sin verificar."
                 if row["locale"] == "es-MX"
@@ -533,6 +570,7 @@ class SymptomIntakeService:
             "answers": row["answers"],
             "context": context,
             "summary": summary,
+            "products_from_list_only": from_list and not extra_products,
             "source_message_id": row["source_message_id"],
             "session_id": row["session_id"],
             "locale": row["locale"],

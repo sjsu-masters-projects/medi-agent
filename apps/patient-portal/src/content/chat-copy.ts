@@ -157,7 +157,7 @@ export function getChatControlsCopy(locale: Locale) {
     handsFreeOn: "Manos libres activado. Toca para desactivarlo.", handsFreeOff: "Activar manos libres", autoPlay: "Las respuestas de voz se reproducirán automáticamente.",
     chatError: "No se pudo cargar o completar la conversación. Revisa la conexión y vuelve a intentarlo.", voiceError: "No se pudo completar la función de voz. Puedes escribir tu mensaje.",
     original: "Idioma original", originalUnknown: "Mensaje original · idioma no registrado", live: "Respuesta en curso", listen: "Escuchar",
-    humanOriginal: "Los mensajes se muestran tal como se escribieron, sin traducción automática.",
+    humanOriginal: "Tus mensajes se envían tal como los escribes. Si tu equipo escribe en otro idioma, verás una traducción revisada y podrás ver el original.",
     // LOC-001 project-scope interface review recorded October 22.
     sending: "Enviando…", notSent: "No se envió", retrySend: "Reintentar", removeUnsent: "Quitar",
     profileRequired: "Necesitamos cargar tu idioma preferido antes de enviar. Si tarda demasiado, vuelve a abrir Chat.",
@@ -170,7 +170,7 @@ export function getChatControlsCopy(locale: Locale) {
     handsFreeOn: "Hands-free mode is on. Tap to turn off.", handsFreeOff: "Turn on hands-free mode", autoPlay: "Voice replies will play automatically.",
     chatError: "Could not load or complete the conversation. Check your connection and try again.", voiceError: "Could not complete the voice action. You can type your message.",
     original: "Original language", originalUnknown: "Original message · language not recorded", live: "Live response", listen: "Listen",
-    humanOriginal: "Messages appear as written, without automatic translation.",
+    humanOriginal: "Your messages are sent as you write them. If your care team writes in another language, you will see a reviewed translation and can view the original.",
     sending: "Sending…", notSent: "Not sent", retrySend: "Retry", removeUnsent: "Remove",
     profileRequired: "Your preferred language needs to load before sending. If this takes too long, reopen Chat.",
   };

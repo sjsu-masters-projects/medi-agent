@@ -425,3 +425,118 @@ async def test_confirmed_report_remains_authoritative_when_handoff_is_temporaril
     assert result["status"] == "confirmed"
     assert result["confirmed_report_id"] == report_id
     assert result["adr_handoff"] == {"task_id": None, "status": "pending"}
+
+
+def _product_row(provenance, locale="es-MX"):
+    row = resolved_row()
+    row["locale"] = locale
+    row["answers"]["product"] = {
+        "state": "answered",
+        "value": {"concern": True, "name": "Atorvastatin"},
+        "wording": "",
+        "locale": locale,
+        "provenance": provenance,
+    }
+    row["answers"]["concomitant"] = {
+        "state": "answered",
+        "value": "none",
+        "wording": "",
+        "locale": locale,
+    }
+    return row
+
+
+async def _preview_snapshot(monkeypatch, row):
+    svc = service()
+    svc.library = MagicMock(return_value=synthetic_bundle())
+    svc._read_row = AsyncMock(return_value=row)
+    svc._call = AsyncMock(return_value=row)
+    context = {
+        "version": "symptom-context/1",
+        "purpose": "patient_symptom_preview",
+        "medications": [{"source_id": str(uuid4()), "name": "Atorvastatin"}],
+        "facts": [],
+        "excerpts": [],
+    }
+    monkeypatch.setattr(
+        "app.services.symptom_intake_service.retrieve_context", AsyncMock(return_value=context)
+    )
+    await svc.preview(row["id"], row["revision"])
+    return svc._call.call_args.args[1]["preview"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("locale", "expected"),
+    [
+        ("es-MX", "Medicamento de tu lista, confirmado por ti: Atorvastatin"),
+        ("en-US", "Medicine from your list, confirmed by you: Atorvastatin"),
+    ],
+)
+async def test_product_confirmed_from_the_list_is_not_called_unverified(
+    monkeypatch, locale, expected
+):
+    snapshot = await _preview_snapshot(monkeypatch, _product_row("record_confirmed", locale))
+    assert expected in snapshot["summary"]
+    assert "unverified" not in snapshot["summary"]
+    assert "sin verificar" not in snapshot["summary"]
+    assert snapshot["products_from_list_only"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("locale", "expected"),
+    [
+        ("es-MX", "Producto reportado por el paciente — sin verificar: Atorvastatin"),
+        ("en-US", "Patient-reported product — unverified: Atorvastatin"),
+    ],
+)
+async def test_typed_product_keeps_the_unverified_wording(monkeypatch, locale, expected):
+    snapshot = await _preview_snapshot(monkeypatch, _product_row("patient_typed", locale))
+    assert expected in snapshot["summary"]
+    assert snapshot["products_from_list_only"] is False
+
+
+@pytest.mark.asyncio
+async def test_extra_typed_products_keep_the_unverified_note_with_a_list_product(monkeypatch):
+    row = _product_row("record_confirmed")
+    row["answers"]["concomitant"]["value"] = "ibuprofeno"
+    snapshot = await _preview_snapshot(monkeypatch, row)
+    assert "Medicamento de tu lista, confirmado por ti" in snapshot["summary"]
+    assert snapshot["products_from_list_only"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("locale", "wording", "expected"),
+    [
+        ("es-MX", {}, "Una vez al día"),
+        ("es-MX", {"es-MX": {"frequency": "Una vez, al acostarte"}}, "Una vez, al acostarte"),
+        ("en-US", {}, "Once daily"),
+    ],
+)
+async def test_record_context_frequency_is_shown_in_the_draft_language(
+    monkeypatch, locale, wording, expected
+):
+    svc = service()
+    med_id = str(uuid4())
+    record = {
+        "id": med_id,
+        "name": "Atorvastatin",
+        "frequency": "Once daily",
+        "patient_wording": wording,
+    }
+    monkeypatch.setattr(
+        "app.services.symptom_intake_service.active_medications",
+        AsyncMock(return_value=[record]),
+    )
+    context = {
+        "medications": [{"source_id": med_id, "name": "Atorvastatin", "frequency": "Once daily"}]
+    }
+    response = await svc.with_medications(
+        {"status": "ready_for_confirmation", "locale": locale, "preview": {"context": context}}
+    )
+    shown = response["preview"]["context"]["medications"][0]
+    assert shown["display_frequency"] == expected
+    assert shown["frequency"] == "Once daily"
+    assert context["medications"][0].get("display_frequency") is None

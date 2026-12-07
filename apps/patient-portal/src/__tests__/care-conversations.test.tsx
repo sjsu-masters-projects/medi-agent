@@ -273,10 +273,10 @@ describe("human conversations", () => {
   it("preserves human text across interface locale changes without inventing a language or exposing IDs", async () => {
     const view = render(<CareConversations />);
     await select();
-    expect(screen.getByText(/Messages appear as written/)).toBeInTheDocument();
+    expect(screen.getByText(/Your messages are sent as you write them/)).toBeInTheDocument();
     view.rerender(<CareConversations locale="es-MX" />);
     expect(screen.getByText("Newest reply")).toBeInTheDocument();
-    expect(screen.getByText(/sin traducción automática/)).toBeInTheDocument();
+    expect(screen.getByText(/Tus mensajes se envían tal como los escribes/)).toBeInTheDocument();
     expect(screen.queryByText(/thread-one|clinician-one|newest/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Online$/)).not.toBeInTheDocument();
   });

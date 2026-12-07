@@ -764,6 +764,46 @@ describe("Grouped appointment offers", () => {
   });
 });
 
+describe("Unchosen offer times", () => {
+  const group = { proposalGroupId: "offer-1" };
+  function chosenWithSiblings(chosenStatus: Appointment["status"] = AppointmentStatus.CONFIRMED) {
+    return [
+      makeVisit({ id: "chosen", ...group, status: chosenStatus, scheduledAt: "2026-05-11T17:00:00Z" }),
+      makeVisit({ id: "sib-1", ...group, status: "withdrawn", scheduledAt: "2026-05-12T17:00:00Z" }),
+      makeVisit({ id: "sib-2", ...group, status: "withdrawn", scheduledAt: "2026-05-13T17:00:00Z" }),
+    ];
+  }
+  it("shows the chosen time as upcoming and hides the unchosen times", () => {
+    hookState.visits = chosenWithSiblings();
+    render(<VisitsPage />);
+    expect(screen.getByRole("heading", { name: "Upcoming (1)" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Past & other/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Withdrawn")).not.toBeInTheDocument();
+  });
+  it("counts only real past visits in the history header", () => {
+    hookState.visits = [
+      ...chosenWithSiblings(),
+      makeVisit({ id: "clinic-cancelled", status: "cancelled", scheduledAt: "2026-05-09T17:00:00Z" }),
+    ];
+    render(<VisitsPage />);
+    expect(screen.getByRole("heading", { name: "Past & other (1)" })).toBeInTheDocument();
+    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+  });
+  it("keeps a withdrawn time that no other time of its offer was chosen for", () => {
+    hookState.visits = [
+      makeVisit({ id: "w", ...group, status: "withdrawn" }),
+      makeVisit({ id: "d", ...group, status: "declined" }),
+    ];
+    render(<VisitsPage />);
+    expect(screen.getByRole("heading", { name: "Past & other (2)" })).toBeInTheDocument();
+  });
+  it("still hides unchosen times after the chosen visit is cancelled, and shows the cancellation", () => {
+    hookState.visits = chosenWithSiblings("cancelled");
+    render(<VisitsPage />);
+    expect(screen.getByRole("heading", { name: "Past & other (1)" })).toBeInTheDocument();
+  });
+});
+
 describe("Clinic on visits", () => {
   it.each([
     ["en-US", "at Harbor Clinic"],
