@@ -1,4 +1,4 @@
-"""Form 3500 date encoding: ISO storage, ``dd-mmm-yyyy`` on the official form.
+"""Form 3500 dates: stored as ISO, printed as ``dd-mmm-yyyy`` on the official form.
 
 Drafts store ISO ``YYYY-MM-DD`` or, where FDA accepts a month and year (B3), ``YYYY-MM``.
 The PDF prints ``03-Oct-2026`` or ``Oct-2026``. Month abbreviations come from a fixed

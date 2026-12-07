@@ -794,7 +794,7 @@ async def test_care_conversations_reach_the_database_as_the_acting_clinician_onl
     db.rpc_handlers["care_conversation_operation"] = lambda params: {"items": []}
     actor = SimpleNamespace(id=UUID(CLINICIAN), role="clinician")
     service = CareConversationService(db, actor)  # type: ignore[arg-type]
-    service.recipients  # noqa: B018
+    assert callable(service.recipients)
     await service._call("list")
     [(name, params)] = db.rpc_calls
     assert name == "care_conversation_operation"

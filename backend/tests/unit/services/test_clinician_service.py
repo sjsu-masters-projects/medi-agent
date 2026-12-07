@@ -74,7 +74,7 @@ class _OpenAccess:
 def _open_scope():
     """An activity scope over activities that no plan owns (everything stays shared)."""
     scope = MagicMock()
-    scope.keep = lambda rows: list(rows)
+    scope.keep = list
     return scope
 
 

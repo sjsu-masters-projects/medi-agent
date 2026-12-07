@@ -20,6 +20,11 @@ from app.services.health_knowledge_service import Knowledge, Reference
 from app.services.medication_reference_service import MedicationReferenceService, _official_url
 
 
+def _mock_dependency() -> MagicMock:
+    """A FastAPI dependency override; a bare MagicMock would expose its own parameters."""
+    return MagicMock()
+
+
 def reference(**values):
     return Reference(
         **{
@@ -265,7 +270,7 @@ def test_reference_route_uses_real_role_and_assignment_gate(
         id=actor, email="synthetic@synthetic.invalid", role=role, aal="aal2"
     )
     app.dependency_overrides[smart._medication_reference_service] = lambda: service
-    app.dependency_overrides[smart._record_gate] = lambda: MagicMock()
+    app.dependency_overrides[smart._record_gate] = _mock_dependency
     with TestClient(app) as client:
         response = client.get(f"/smart/patients/{patient}/facts/{fact}/medication-reference")
     assert response.status_code == expected

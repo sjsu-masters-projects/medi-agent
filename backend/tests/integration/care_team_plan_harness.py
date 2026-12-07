@@ -74,6 +74,11 @@ CREATE TABLE IF NOT EXISTS public.schema_migrations(version text);
 """
 
 
+READY_CHECK = (
+    'test "$(head -n 1 /var/lib/postgresql/data/postmaster.pid)" = 1 && pg_isready -U postgres'
+)
+
+
 def migration_sql(*, before: str | None = None, from_name: str | None = None) -> str:
     """Concatenate ledger files in order. ``before``/``from_name`` are filename prefixes."""
     return _migration_sql(before=before, from_name=from_name)
@@ -136,8 +141,7 @@ def postgres():
                     container,
                     "sh",
                     "-c",
-                    'test "$(head -n 1 /var/lib/postgresql/data/postmaster.pid)" = 1 '
-                    "&& pg_isready -U postgres",
+                    READY_CHECK,
                 ],
                 capture_output=True,
                 timeout=10,

@@ -78,7 +78,6 @@ class Generator:
 @pytest.fixture(autouse=True)
 def _reset(monkeypatch):
     cs._active.clear()
-    cs._running = 0
     monkeypatch.setattr(cs.settings, "conversation_summary_ai_enabled", True)
 
 
@@ -192,9 +191,9 @@ async def test_runs_are_bounded_one_per_conversation_and_switchable(monkeypatch)
     cs._active.add((PATIENT, SESSION))
     assert await run(service, generate) == "busy"
     cs._active.clear()
-    cs._running = cs.MAX_CONCURRENT
+    cs._active.update((f"patient-{n}", SESSION) for n in range(cs.MAX_CONCURRENT))
     assert await run(service, generate) == "busy"
-    cs._running = 0
+    cs._active.clear()
     monkeypatch.setattr(cs.settings, "conversation_summary_ai_enabled", False)
     assert await run(service, generate) == "disabled"
     assert generate.prompts == []

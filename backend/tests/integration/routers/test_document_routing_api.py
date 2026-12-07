@@ -36,6 +36,11 @@ UPLOAD = {
 }
 
 
+def _mock_dependency() -> MagicMock:
+    """A FastAPI dependency override; a bare MagicMock would expose its own parameters."""
+    return MagicMock()
+
+
 def _row(doc_id: str, team: str | None, state: str = "routed") -> dict:
     return {
         "id": doc_id,
@@ -191,7 +196,7 @@ def test_clinician_source_preview_and_retries_refuse_another_teams_document(db) 
 
 
 def test_fact_routes_refuse_another_teams_fact(db) -> None:
-    app.dependency_overrides[smart._service] = lambda: MagicMock()
+    app.dependency_overrides[smart._service] = _mock_dependency
     _as(CLINICIAN, "clinician")
     client = TestClient(app)
     base = f"/api/v1/smart/patients/{PATIENT}/facts"
