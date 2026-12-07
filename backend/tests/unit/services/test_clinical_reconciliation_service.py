@@ -111,6 +111,56 @@ def test_candidate_fields_exclude_missing_values_and_never_map_criticality_to_se
     assert candidate == {"allergen": "Amoxicillin"}
 
 
+@pytest.mark.parametrize(
+    ("route", "expected"),
+    [
+        ("by mouth", "oral"),
+        ("By Mouth", "oral"),
+        ("PO", "oral"),
+        ("por vía oral", "oral"),
+        ("oral", "oral"),
+        ("Inhalation", "inhaled"),
+        ("under the skin", "subcutaneous"),
+        ("nasal spray", "other"),
+    ],
+)
+def test_medication_route_maps_to_a_chart_value(route: str, expected: str) -> None:
+    candidate = _service()._candidate_fields(
+        {"fact_type": "medication", "value": {"name": "Metformin", "route": route}}
+    )
+
+    assert candidate["route"] == expected
+
+
+def test_typed_fields_keep_only_values_the_chart_can_store() -> None:
+    service = _service()
+
+    medication = service._candidate_fields(
+        {
+            "fact_type": "medication",
+            "value": {
+                "name": "Atorvastatin",
+                "start_date": "11/20/2026",
+                "end_date": "2014",
+                "is_active": "yes",
+            },
+        }
+    )
+    allergy = service._candidate_fields(
+        {
+            "fact_type": "allergy",
+            "value": {"allergen": "Penicillin", "severity": "Life-threatening"},
+        }
+    )
+    graded = service._candidate_fields(
+        {"fact_type": "allergy", "value": {"allergen": "Sulfa", "severity": "Severe"}}
+    )
+
+    assert medication == {"name": "Atorvastatin", "start_date": "2026-11-20"}
+    assert allergy == {"allergen": "Penicillin"}
+    assert graded == {"allergen": "Sulfa", "severity": "severe"}
+
+
 def test_evidence_only_resource_has_no_projectable_fields() -> None:
     assert (
         _service()._candidate_fields({"fact_type": "care_plan", "value": {"title": "Exercise"}})
