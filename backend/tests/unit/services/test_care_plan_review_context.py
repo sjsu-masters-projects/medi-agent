@@ -160,6 +160,54 @@ def test_review_context_returns_active_and_proposed_versions() -> None:
     service.lineage.select_owned_plan.assert_called_once()
 
 
+def test_review_context_says_whose_plan_each_active_medicine_belongs_to() -> None:
+    """F10: the review screen must follow the same ownership rules as publication."""
+    db = MagicMock()
+    service = CarePlanService(db)
+    stub_ownership(service)
+    service._versions = MagicMock(  # type: ignore[method-assign]
+        return_value=[{"id": "draft", "status": "draft", "version_number": 2}]
+    )
+    service._hydrate_plan = MagicMock(side_effect=lambda plan: {**plan, "items": []})  # type: ignore[method-assign]
+    service._patient_locale = MagicMock(return_value="en-US")  # type: ignore[method-assign]
+    service._active_medications = MagicMock(  # type: ignore[method-assign]
+        return_value=[
+            {"id": "m-own", "name": "Metformin", "care_plan_item_id": "item-own"},
+            {"id": "m-other", "name": "Metformin", "care_plan_item_id": "item-other"},
+            {"id": "m-none", "name": "Aspirin", "care_plan_item_id": None},
+        ]
+    )
+    service._own_plan_item_ids = MagicMock(return_value={"item-own"})  # type: ignore[method-assign]
+
+    medicines = {
+        row["id"]: row
+        for row in service.get_review_context_for_clinician(CLINICIAN_ID, PATIENT_ID)[
+            "active_medications"
+        ]
+    }
+
+    assert medicines["m-own"]["owned_by_this_plan"] is True
+    assert medicines["m-own"]["owned_by_other_plan"] is False
+    assert medicines["m-other"]["owned_by_this_plan"] is False
+    assert medicines["m-other"]["owned_by_other_plan"] is True
+    # A medicine no plan projects belongs to nobody: it can be updated, and a same-name
+    # create is compared at publication instead of refused here.
+    assert medicines["m-none"]["owned_by_this_plan"] is False
+    assert medicines["m-none"]["owned_by_other_plan"] is False
+    assert medicines["m-other"]["name"] == "Metformin"
+
+
+def test_creating_a_medicine_another_team_already_has_is_not_refused_here() -> None:
+    """F10: only this plan's own medicine blocks a same-name create (publication compares the rest)."""
+    other_team = [{"id": "m-other", "name": "Metformin", "care_plan_item_id": "item-other"}]
+    own_plan = [{"id": "m-own", "name": "Metformin", "care_plan_item_id": "item-own"}]
+    medication = {"name": "Metformin", "decision": "create"}
+
+    CarePlanService._validate_medication_decision(medication, other_team, own_items={"item-own"})
+    with pytest.raises(ValidationError, match="already exists"):
+        CarePlanService._validate_medication_decision(medication, own_plan, own_items={"item-own"})
+
+
 def test_review_context_denies_unassigned_clinician_before_reading_plans() -> None:
     db = MagicMock()
     service = CarePlanService(db)

@@ -194,6 +194,81 @@ describe("cross-plan conflicts in the care-plan draft review", () => {
         expect(await screen.findByText(/Published without 1 item\. It stays in your next draft as pending\./)).toBeInTheDocument();
     });
 
+    describe("a medicine another care team already has (F10)", () => {
+        const medicine = (decision?: string) => ({
+            category: "medication", title: "Ibuprofen 200 mg",
+            medication: { name: "Ibuprofen", dosage: "200 mg", route: "oral", frequency: "twice daily", decision },
+        });
+        const theirMedicine = (flags: { owned_by_this_plan?: boolean; owned_by_other_plan?: boolean }) => ({
+            id: "med-1", name: "Ibuprofen", dosage: "400 mg", frequency: "three times daily", route: "oral", care_plan_item_id: "their-item", ...flags,
+        });
+        function setupMedicine(decision: string | undefined, flags: { owned_by_this_plan?: boolean; owned_by_other_plan?: boolean }) {
+            setup(review(conflict()), medicine(decision));
+            vi.mocked(fetchClinicianCarePlanReviewContext).mockResolvedValue({
+                latest: plan(medicine(decision)), active: null, patient_locale: "en-US", active_medications: [theirMedicine(flags)],
+            });
+        }
+
+        it("lets the clinician create their own record and publish without the conflicting item", async () => {
+            setupMedicine("create", { owned_by_this_plan: false, owned_by_other_plan: true });
+            await renderPanel();
+            expect(await screen.findByRole("button", { name: "Publish without these items" })).toBeEnabled();
+        });
+
+        it("does not offer to update a medicine that belongs to another care plan", async () => {
+            setupMedicine(undefined, { owned_by_this_plan: false, owned_by_other_plan: true });
+            await renderPanel();
+            const decision = await screen.findByLabelText("Publication decision");
+            expect(within(decision).getByRole("option", { name: "Create a new medication record" })).toBeInTheDocument();
+            expect(within(decision).queryByRole("option", { name: /Update Ibuprofen/ })).not.toBeInTheDocument();
+        });
+
+        it("still offers an update for the plan's own medicine", async () => {
+            setupMedicine("create", { owned_by_this_plan: true, owned_by_other_plan: false });
+            await renderPanel();
+            const decision = await screen.findByLabelText("Publication decision");
+            expect(within(decision).getByRole("option", { name: /Update Ibuprofen/ })).toBeInTheDocument();
+        });
+
+        it("still refuses a second copy of a medicine this plan already has when that item is kept", async () => {
+            const draft = plan();
+            draft.items.push({
+                id: "item-met", source_fact_id: "fact-3", category: "medication", schedule: {}, uncertainty: [], conflict: {}, is_removed: false,
+                medication: { name: "Metformin", dosage: "500 mg", route: "oral", frequency: "daily", decision: "create" },
+                ...verified("Metformin 500 mg", "Take with breakfast", "daily"),
+            } as never);
+            vi.mocked(fetchClinicianCarePlanReviewContext).mockResolvedValue({
+                latest: draft, active: null, patient_locale: "en-US",
+                active_medications: [{ id: "med-2", name: "Metformin", dosage: "500 mg", frequency: "daily", route: "oral", care_plan_item_id: "own-item", owned_by_this_plan: true, owned_by_other_plan: false }],
+            });
+            vi.mocked(fetchClinicianCarePlanGeneration).mockResolvedValue(null);
+            vi.mocked(fetchCrossPlanReview).mockResolvedValue(review(conflict()));
+            await renderPanel();
+            expect(await screen.findByRole("button", { name: "Publish without these items" })).toBeDisabled();
+        });
+
+        it("does not let the excluded item's own problems hold back publishing without it, but a kept item still does", async () => {
+            const kept = (verifiedWording: boolean) => ({
+                id: "item-walk", source_fact_id: "fact-2", category: "movement", schedule: {}, medication: {}, uncertainty: [], conflict: {}, is_removed: false,
+                ...verified("Walk after meals", "Walk for ten minutes after meals", "daily"), wording_verified: verifiedWording,
+            });
+            const unverifiedExcluded = { ...medicine("create"), wording_verified: false };
+            for (const [keptVerified, enabled] of [[true, true], [false, false]] as const) {
+                vi.resetAllMocks();
+                const draft = plan(unverifiedExcluded);
+                draft.items.push(kept(keptVerified) as never);
+                vi.mocked(fetchClinicianCarePlanReviewContext).mockResolvedValue({ latest: draft, active: null, patient_locale: "en-US", active_medications: [theirMedicine({ owned_by_this_plan: false, owned_by_other_plan: true })] });
+                vi.mocked(fetchClinicianCarePlanGeneration).mockResolvedValue(null);
+                vi.mocked(fetchCrossPlanReview).mockResolvedValue(review(conflict()));
+                const { unmount } = render(<CarePlanPanel patientId="p" />);
+                fireEvent.change(await screen.findByPlaceholderText("Record the basis for your approval."), { target: { value: "Reviewed against sources" } });
+                const button = await screen.findByRole("button", { name: "Publish without these items" });
+                if (enabled) expect(button).toBeEnabled(); else expect(button).toBeDisabled();
+                unmount();
+            }
+        });
+    });
+
     it("refreshes the blockers and says nothing was published on 409 CROSS_PLAN_CONFLICT", async () => {
         setup(review());
         vi.mocked(approveClinicianCarePlan).mockRejectedValue(new ApiClientError("conflict", 409, { error: { code: "CROSS_PLAN_CONFLICT", message: "c", details: { conflicts: [conflict()], interaction_coverage: "not_checked" } } }));

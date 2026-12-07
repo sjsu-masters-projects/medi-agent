@@ -884,6 +884,9 @@ export interface CarePlanReviewContext {
         route: string;
         instructions?: string | null;
         care_plan_item_id?: string | null;
+        /** Set by the API for the clinician's own plan; see CarePlanService._with_owner. */
+        owned_by_this_plan?: boolean;
+        owned_by_other_plan?: boolean;
     }>;
 }
 
