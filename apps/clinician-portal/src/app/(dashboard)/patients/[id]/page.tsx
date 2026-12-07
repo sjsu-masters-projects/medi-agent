@@ -25,7 +25,8 @@ import { usePatientReviewCount } from "@/hooks/use-patient-review-count";
 import type { RootState } from "@/store/store";
 import { PatientADRPanel } from "@/components/features/patient-adr-panel";
 import { PatientTimeline } from "@/components/features/patient-timeline";
-import { SymptomReportPanel } from "@/components/features/symptom-report-panel";
+import { ConfirmedSummary, SymptomReportPanel } from "@/components/features/symptom-report-panel";
+import { GlossUnder, glossFor, useEvidenceGlosses } from "@/components/features/evidence-gloss";
 import { formatClinicianDate, formatClinicianDateTime } from "@/utils/dates";
 
 // ── Tab types ─────────────────────────────────────────────────────────────────
@@ -175,6 +176,11 @@ function PatientDeepDivePageContent({ patientId, enabled }: { patientId: string;
     const [soapPrompted, setSoapPrompted] = useState(false);
     const reviewCount = usePatientReviewCount(patientId, enabled);
     const crossTeam = sharedSummaryApplies(sharedSummary.summary) ? sharedSummary.summary : null;
+    // LOC-003: one request glosses the Spanish symptom titles on the Symptoms tab.
+    const symptomGlosses = useEvidenceGlosses(
+        patientId,
+        activeTab === "symptoms" && patient ? patient.symptom_reports.slice(0, 10).map((report) => report.symptom) : [],
+    );
 
     useLayoutEffect(() => {
         if (!hasMounted || activeTab !== "symptoms" || !patient) return;
@@ -565,10 +571,11 @@ function PatientDeepDivePageContent({ patientId, enabled }: { patientId: string;
                                                     <p className="text-sm font-medium text-ink">
                                                         {s.symptom}
                                                     </p>
+                                                    <GlossUnder gloss={glossFor(symptomGlosses, s.symptom)} />
                                                     <p className="mt-0.5 text-xs text-muted">{s.confirmationState === "patient_confirmed"
                                                         ? `Patient-confirmed${s.confirmedAt ? ` · ${formatConfirmedAt(s.confirmedAt, patient.timezone)}` : ""}`
                                                         : "Historical report — patient confirmation not recorded"}</p>
-                                                    {s.confirmedSummary && <details className="mt-2 text-sm"><summary className="min-h-11 cursor-pointer py-2">Confirmed patient summary</summary><p className="whitespace-pre-wrap">{s.confirmedSummary}</p></details>}
+                                                    {s.confirmedSummary && <ConfirmedSummary patientId={patientId} reportId={s.id} summary={s.confirmedSummary} />}
                                                     {s.reportedProduct && <div className="mt-2 max-w-prose break-words rounded-lg bg-surface-2 p-2 text-xs text-ink-2">
                                                         <p className="font-medium">Patient-reported product: {s.reportedProduct.name}</p>
                                                         {!s.relatedMedicationId && <p>Not linked to a recorded medication. Review before linking or adding; this does not approve a medication.</p>}

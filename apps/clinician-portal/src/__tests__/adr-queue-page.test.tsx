@@ -4,7 +4,7 @@ import ADRReviewsPage from "@/app/(dashboard)/adr-reviews/page";
 import { ageLabel } from "@/components/features/work-list";
 import { clinicFilterState, resetClinicFilter } from "@/test/clinic-filter-mock";
 
-const mocks = vi.hoisted(() => ({ fetchADRReviewQueue: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchADRReviewQueue: vi.fn(), fetchEvidenceGlosses: vi.fn() }));
 const query = vi.hoisted(() => ({ value: "" }));
 vi.mock("@/hooks/use-clinic-filter", async () => (await import("@/test/clinic-filter-mock")).clinicFilterModule);
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(query.value) }));
@@ -49,6 +49,7 @@ const cases = [
 describe("ADR review queue", () => {
     beforeEach(() => {
         mocks.fetchADRReviewQueue.mockReset();
+        mocks.fetchEvidenceGlosses.mockReset();
         mocks.fetchADRReviewQueue.mockResolvedValue(cases);
         query.value = "";
         window.history.replaceState(null, "", "/adr-reviews");
@@ -87,6 +88,38 @@ describe("ADR review queue", () => {
         expect(screen.getByRole("button", { name: /Dismissed\s*1/ })).toBeInTheDocument();
         expect(screen.getByText(/Scores are decision support, not a verdict/)).toBeInTheDocument();
         expect(screen.getByText("1–10")).toBeInTheDocument();
+    });
+
+    it("shows a Spanish reaction in English, marked, with the original in the tooltip", async () => {
+        mocks.fetchADRReviewQueue.mockResolvedValue([
+            makeCase(1, { symptom: "Desde hace una semana me duelen mucho los músculos de los muslos" }),
+            makeCase(2, { patientId: "patient-1", symptom: "Desde hace una semana me duelen mucho los músculos de los muslos" }),
+            makeCase(3),
+        ]);
+        mocks.fetchEvidenceGlosses.mockResolvedValue({
+            glosses: [{ excerpt_id: "a", excerpt: "Desde hace una semana me duelen mucho los músculos de los muslos", gloss: "For a week my thigh muscles have hurt a lot", model_id: "m" }],
+        });
+        render(<ADRReviewsPage />);
+        const list = await screen.findByRole("list", { name: "Awaiting review cases" });
+        await waitFor(() => expect(within(list).getAllByText("For a week my thigh muscles have hurt a lot").length).toBeGreaterThan(0));
+        const english = within(list).getAllByText("For a week my thigh muscles have hurt a lot")[0]!;
+        expect(english).toHaveAttribute("lang", "en-US");
+        expect(english.parentElement?.getAttribute("title")).toContain("Original: Desde hace una semana me duelen mucho los músculos de los muslos");
+        expect(english.parentElement?.getAttribute("title")).toContain("may contain errors");
+        expect(within(list).getAllByText("Translated from Spanish:").length).toBeGreaterThan(0);
+        // One request for the one patient with Spanish text; English rows ask nothing.
+        expect(mocks.fetchEvidenceGlosses).toHaveBeenCalledTimes(1);
+        expect(mocks.fetchEvidenceGlosses).toHaveBeenCalledWith("patient-1", ["Desde hace una semana me duelen mucho los músculos de los muslos"]);
+    });
+
+    it("keeps the Spanish reaction when its translation is unavailable", async () => {
+        mocks.fetchADRReviewQueue.mockResolvedValue([makeCase(1, { symptom: "Desde hace una semana me duelen mucho los músculos de los muslos" })]);
+        mocks.fetchEvidenceGlosses.mockRejectedValue(new Error("down"));
+        render(<ADRReviewsPage />);
+        const list = await screen.findByRole("list", { name: "Awaiting review cases" });
+        await waitFor(() => expect(mocks.fetchEvidenceGlosses).toHaveBeenCalled());
+        expect(within(list).getAllByText("Desde hace una semana me duelen mucho los músculos de los muslos").length).toBeGreaterThan(0);
+        expect(within(list).queryByText("Translated from Spanish:")).not.toBeInTheDocument();
     });
 
     it("sorts by score by default and opens a row as a link carrying the queue state", async () => {

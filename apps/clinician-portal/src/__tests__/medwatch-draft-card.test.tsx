@@ -9,6 +9,12 @@ import type {
 } from "@/services/clinicians";
 import { ATTESTATION_TEXT, makeDraft, makeForm } from "./fixtures/medwatch";
 
+const mocks = vi.hoisted(() => ({ fetchEvidenceGlosses: vi.fn() }));
+vi.mock("@/services/clinicians", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/services/clinicians")>()),
+    ...mocks,
+}));
+
 const NARRATIVE = "B5 Describe event, problem or product use/medication error";
 
 function renderCard(draft: MedWatchDraft) {
@@ -309,5 +315,21 @@ describe("MedWatchDraftCard earlier drafts", () => {
         expect(screen.getByRole("button", { name: "Export approved JSON" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Preview Form 3500" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Discard draft" })).toBeInTheDocument();
+    });
+});
+
+describe("Spanish narrative read in English (LOC-003)", () => {
+    it("shows English under a saved Spanish B5 narrative without changing the form", async () => {
+        mocks.fetchEvidenceGlosses.mockResolvedValue({
+            glosses: [{ excerpt_id: "a", excerpt: "Desde hace una semana me duelen mucho los músculos de los muslos", gloss: "For a week my thigh muscles have hurt a lot", model_id: "m" }],
+        });
+        const card = renderCard(makeDraft({ formData: makeForm({ narrative: "Desde hace una semana me duelen mucho los músculos de los muslos" }) }));
+        expect(await screen.findAllByText("For a week my thigh muscles have hurt a lot")).not.toHaveLength(0);
+        expect(screen.getByLabelText(NARRATIVE)).toHaveValue("Desde hace una semana me duelen mucho los músculos de los muslos");
+        expect(mocks.fetchEvidenceGlosses).toHaveBeenCalledWith("patient-1", ["Desde hace una semana me duelen mucho los músculos de los muslos"]);
+        // An unsaved edit has no translation: the English never stands in for other text.
+        editNarrative("Desde hace una semana me duelen mucho los músculos de los muslos, y mareo");
+        expect(screen.queryByText("For a week my thigh muscles have hurt a lot")).not.toBeInTheDocument();
+        expect(card.onSave).not.toHaveBeenCalled();
     });
 });

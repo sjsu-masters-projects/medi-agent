@@ -77,7 +77,7 @@ def test_limit_is_bounded(client, as_role):
     assert client.get(PATIENT_ROOT + "?limit=101").status_code == 422
 
 
-@pytest.mark.parametrize("path", ["", "/review"])
+@pytest.mark.parametrize("path", ["", "/review", "/translation"])
 def test_patient_cannot_reach_clinician_report_routes(client, as_role, path):
     as_role("patient")
     url = f"/api/v1/clinicians/me/patients/{uuid4()}/symptom-reports/{uuid4()}{path}"
@@ -117,3 +117,32 @@ def test_review_forwards_the_chosen_care_team_and_rejects_extra_fields(
     assert client.post(url, json={"care_team_id": str(team)}).status_code == 200
     reviewed.assert_awaited_once_with(user.id, patient, report, team)
     assert client.post(url, json={"reviewed_by": str(uuid4())}).status_code == 422
+
+
+def test_report_translation_is_a_clinician_read_of_that_report(client, as_role, monkeypatch):
+    user = as_role("clinician")
+    patient, report = uuid4(), uuid4()
+    translated = AsyncMock(
+        return_value={
+            "report_id": str(report),
+            "items": [{"key": "location", "status": "unavailable"}],
+        }
+    )
+    monkeypatch.setattr(ClinicianService, "translate_symptom_report", translated)
+    url = f"/api/v1/clinicians/me/patients/{patient}/symptom-reports/{report}/translation"
+    response = client.post(url)
+    assert response.status_code == 200
+    assert response.json()["target_locale"] == "en-US"
+    assert response.json()["items"][0] == {
+        "key": "location",
+        "status": "unavailable",
+        "translation": None,
+        "model_id": None,
+    }
+    translated.assert_awaited_once_with(user.id, patient, report)
+    monkeypatch.setattr(
+        ClinicianService,
+        "translate_symptom_report",
+        AsyncMock(side_effect=AuthorizationError("no")),
+    )
+    assert client.post(url).status_code == 403

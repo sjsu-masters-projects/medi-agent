@@ -126,10 +126,30 @@ class SymptomReportHistoryService:
         action: str,
         care_team_id: UUID | None = None,
     ) -> ClinicianSymptomReport:
+        return present_clinician(
+            await self._staff_card(clinician_id, patient_id, report_id, action, care_team_id)
+        )
+
+    async def clinician_card(
+        self, clinician_id: UUID, patient_id: UUID, report_id: UUID
+    ) -> dict[str, Any]:
+        """The report as the clinician may read it, before presentation."""
+        return cast(
+            dict[str, Any], await self._staff_card(clinician_id, patient_id, report_id, "detail")
+        )
+
+    async def _staff_card(
+        self,
+        clinician_id: UUID,
+        patient_id: UUID,
+        report_id: UUID,
+        action: str,
+        care_team_id: UUID | None = None,
+    ) -> Any:
         if self.authorize is None:
             raise self._unavailable()
         await self.authorize(clinician_id, patient_id)
-        card = await self._call(
+        return await self._call(
             clinician_id,
             "clinician",
             action,
@@ -139,4 +159,3 @@ class SymptomReportHistoryService:
                 **({"care_team_id": str(care_team_id)} if care_team_id else {}),
             },
         )
-        return present_clinician(card)

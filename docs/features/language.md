@@ -16,6 +16,12 @@ Spanish only where it is exactly what the patient sees or the original evidence.
 - **Clinician, facts and evidence.** Extracted facts show English display fields, with the
   printed original one tap away. Source excerpts stay original with an English gloss
   beneath. The Nora transcript and care-team messages show stored English translations.
+- **Clinician, symptom reports and ADR cases.** A Spanish symptom report shows English
+  question labels; each Spanish answer, the title and the card summary stay as the record with
+  an English translation beneath ("Translated from Spanish"), "Translating…" while it is fetched
+  and "Translation unavailable" if it fails. ADR lists show a Spanish reaction in English with
+  the original in the tooltip; the case page and the saved MedWatch B5 narrative show English
+  beneath the original. The MedWatch form itself is never changed.
 - **Care-team messages.** A reply to a Spanish-reading patient is previewed in Spanish with
   an English back-translation and confirmed before sending. The patient sees "Translated
   from English, show original".
@@ -86,6 +92,11 @@ Spanish only where it is exactly what the patient sees or the original evidence.
     errors render from stable codes, never backend prose.
 16. Message translations are display state: deleting a message cascades, a purge job
     removes orphans and old failure markers, and a good translation lives with its message.
+17. Symptom-report and ADR text uses the evidence-gloss store (082): addressed by the text,
+    guarded, labelled and never written into a report, case or MedWatch form. A report is
+    translated on one explicit request authorized as a read of that report, which uses the
+    report's recorded language instead of guessing; fixed labels, numbers and medicines from
+    the list are shown in English without a model.
 
 ## Why it was built this way
 
@@ -133,3 +144,8 @@ interface-wording-review`. Clinician: `npx vitest run care-plan-wording`.
 - An optional "bilingual colleague reviewed the Spanish" mark is not built; the portal only
   suggests asking one.
 - No patient-language chip in the clinician header or per-message language label (not found).
+- ADR lists, the ADR case page, symptom-card titles and the MedWatch narrative still guess
+  the language from common words, so a very short Spanish phrase there ("Mareo") stays
+  untranslated. The structured report does not guess.
+- MedWatch B5 is filed as entered. Whether a Spanish narrative should be rewritten in English
+  before filing is a clinician/requester decision; a machine translation is never put in it.

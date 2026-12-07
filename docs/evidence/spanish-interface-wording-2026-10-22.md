@@ -232,3 +232,17 @@ wording was compared for meaning, tú register and who writes what. No correctio
 
 The receipt was renewed after this comparison under the existing requester-accepted
 project review method.
+
+## Addendum: symptom report severity label (December 7)
+
+One changed pair in `backend/src/app/services/symptom_report_presenter.py`: the severity
+row label now states the 1 to 10 range the patient actually chooses from (rule 6 of the
+symptom-intake contract), in both languages. The other changes to that file add no
+Spanish wording: clinicians now read the existing English labels for every report.
+
+| Source/key | Review | Accepted Spanish |
+| --- | --- | --- |
+| `_LABELS.severity` | Accurate; same range and register as the English "Severity (1–10)" | Intensidad (1 a 10) |
+
+The receipt was renewed after this comparison under the existing requester-accepted
+project review method. It is not professional translation or clinical validation.
