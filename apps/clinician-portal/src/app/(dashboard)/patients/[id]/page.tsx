@@ -114,6 +114,7 @@ function isTabId(value: string | null): value is TabId {
 }
 
 function formatReminderSchedule(
+    scheduleKind: string | undefined,
     schedule:
         | {
               timesOfDay?: string[];
@@ -122,6 +123,8 @@ function formatReminderSchedule(
         | null
         | undefined,
 ) {
+    if (scheduleKind === "as_needed") return "As needed · no reminder";
+    if (scheduleKind === "ongoing") return "Ongoing instruction · no reminder";
     if (!schedule?.timesOfDay?.length) {
         return "Reminders not configured";
     }
@@ -456,7 +459,7 @@ function PatientDeepDivePageContent({ patientId, enabled }: { patientId: string;
                                                             {med.prescribedByName ?? "Unknown"}
                                                         </td>
                                                         <td className={`px-5 py-4 align-top ${med.reminderSchedule?.timesOfDay?.length ? "font-mono text-[13px] text-ink-2" : "text-muted"}`}>
-                                                            {formatReminderSchedule(med.reminderSchedule)}
+                                                            {formatReminderSchedule(med.scheduleKind, med.reminderSchedule)}
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -495,6 +498,7 @@ function PatientDeepDivePageContent({ patientId, enabled }: { patientId: string;
                                                     <p className={`inline-flex items-center gap-1.5 rounded-[7px] bg-surface-2 px-2 py-1 text-xs ${obligation.reminder_schedule?.timesOfDay?.length ? "font-mono text-ink-2" : "text-muted"}`}>
                                                         <span className="sr-only">Reminders: </span>
                                                         {formatReminderSchedule(
+                                                            obligation.schedule_kind,
                                                             obligation.reminder_schedule,
                                                         )}
                                                     </p>

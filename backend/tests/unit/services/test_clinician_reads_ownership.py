@@ -454,6 +454,24 @@ async def test_deep_dive_shows_only_obligations_barriers_and_rates_of_visible_pl
     assert sum(day["expected"] for day in result["adherence_series"]) == 2
 
 
+@pytest.mark.asyncio
+async def test_deep_dive_rows_carry_the_schedule_kind_of_their_plan_item() -> None:
+    tables = plan_tables()
+    tables["care_plan_items"] = [
+        {**item, "schedule": {"kind": kind} if kind else {}}
+        for item, kind in zip(
+            tables["care_plan_items"], ["as_needed", "ongoing", None], strict=True
+        )
+    ]
+    db = FakeDB(base_tables(**tables))
+    summary_for(db)
+    result = await service_for(db).get_patient_deep_dive(UUID(CLINICIAN), UUID(PATIENT))
+    kinds = {o["id"]: o["schedule_kind"] for o in result["obligations"]}
+    assert kinds == {OB_MINE: "as_needed", OB_FREE: "routine", OB_UNOWNED: "routine"}
+    assert all("care_plan_item_id" not in o for o in result["obligations"])
+    assert [m["schedule_kind"] for m in result["medications"]] == ["ongoing"]
+
+
 # ── Risk radar ──────────────────────────────────────────────────────────────────────────
 
 

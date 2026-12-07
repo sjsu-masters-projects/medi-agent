@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from supabase import Client
 
 from app.core.exceptions import ExternalServiceError, ValidationError
+from app.models.care_plan import ScheduleKind
 from app.services.reminder_schedule_service import (
     ReminderScheduleService,
     count_occurrences_in_period,
@@ -166,7 +167,7 @@ class AdherenceService:
             list[dict[str, Any]],
             (
                 self.db.table("medications")
-                .select("id")
+                .select("id, care_plan_item_id")
                 .eq("patient_id", str(patient_id))
                 .eq("is_active", True)
                 .execute()
@@ -177,16 +178,39 @@ class AdherenceService:
             list[dict[str, Any]],
             (
                 self.db.table("obligations")
-                .select("id")
+                .select("id, care_plan_item_id")
                 .eq("patient_id", str(patient_id))
                 .eq("is_active", True)
                 .execute()
             ).data
             or [],
         )
-        schedule_map = await ReminderScheduleService(self.db).get_schedule_map_for_patient(
-            str(patient_id)
+        reminder_service = ReminderScheduleService(self.db)
+        schedule_map = await reminder_service.get_schedule_map_for_patient(str(patient_id))
+
+        # As-needed and ongoing items have nothing to check off on a schedule, so they
+        # neither add expected events nor count toward completion.
+        kinds = await reminder_service.get_schedule_kinds(
+            [*active_medications, *active_obligations]
         )
+        untracked = {
+            (target_type, str(item["id"]))
+            for target_type, items in (
+                ("medication", active_medications),
+                ("obligation", active_obligations),
+            )
+            for item in items
+            if ReminderScheduleService.kind_of(item, kinds) is not ScheduleKind.ROUTINE
+        }
+        active_medications = [
+            item for item in active_medications if ("medication", str(item["id"])) not in untracked
+        ]
+        active_obligations = [
+            item for item in active_obligations if ("obligation", str(item["id"])) not in untracked
+        ]
+        log_data = [
+            log for log in log_data if (log["target_type"], str(log["target_id"])) not in untracked
+        ]
 
         med_expected = sum(
             self._expected_events_for_target(
@@ -276,7 +300,11 @@ class AdherenceService:
         today_local: date,
         timezone_info: ZoneInfo,
     ) -> int:
-        """Count consecutive days (backwards from today) with full completion."""
+        """Count consecutive fully completed days, ending today or yesterday.
+
+        An unfinished today is skipped rather than breaking the streak; any earlier
+        incomplete day ends it.
+        """
         if not logs:
             return 0
 
@@ -321,7 +349,7 @@ class AdherenceService:
                 continue
             if completed_by_date.get(current.isoformat(), 0) >= expected:
                 streak += 1
-            else:
+            elif current != today_local:
                 break
             current -= timedelta(days=1)
         return streak

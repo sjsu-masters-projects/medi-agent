@@ -103,6 +103,23 @@ describe("patient detail load states", () => {
         expect(title).toBeInTheDocument();
         expect(title.className).not.toMatch(/capitalize/);
     });
+    it("labels as-needed and ongoing items instead of calling their reminders unconfigured", async () => {
+        const med = { id: "m", patientId: "synthetic-a", name: "Synthetic analgesic", dosage: "500 mg",
+            frequency: "Every 6 hours as needed", route: "oral", isActive: true, createdAt: "2026-10-01T00:00:00Z" };
+        const activity = { id: "o", obligation_type: "diet", frequency: "Always", is_active: true };
+        mocks.fetch.mockResolvedValue({ ...patient(),
+            medications: [{ ...med, scheduleKind: "as_needed" },
+                { ...med, id: "routine", name: "Synthetic routine", reminderSchedule: { timesOfDay: ["08:00:00"], daysOfWeek: [] } },
+                { ...med, id: "unset", name: "Synthetic unset" }],
+            obligations: [{ ...activity, description: "Avoid synthetic item", schedule_kind: "ongoing", reminder_schedule: null },
+                { ...activity, id: "o2", description: "Synthetic walk", reminder_schedule: null }] });
+        render(<PatientPage />);
+        await screen.findByRole("heading", { name: "Synthetic synthetic-a" });
+        expect(screen.getByText("As needed · no reminder")).toBeInTheDocument();
+        expect(screen.getByText("Ongoing instruction · no reminder")).toBeInTheDocument();
+        expect(screen.getByText("08:00")).toBeInTheDocument();
+        expect(screen.getAllByText("Reminders not configured")).toHaveLength(2);
+    });
     it("shows SOAP draft review context without exposing provider names or changing stored provenance", async () => {
         mocks.tab = "soap";
         const note = { subjective: "Patient report", objective: "Recorded observations", assessment: "Draft assessment",
