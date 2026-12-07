@@ -38,7 +38,7 @@ Install the clinician portal's locked dependencies first for the TypeScript pars
 
 | Source | SHA-256 |
 | --- | --- |
-| [apps/patient-portal/src/content/chat-copy.ts](../apps/patient-portal/src/content/chat-copy.ts) | `68a36cfc9b2fd6a4724fb0f60b3f29ae0f66d83bc367d332363db6192af39d9a` |
+| [apps/patient-portal/src/content/chat-copy.ts](../apps/patient-portal/src/content/chat-copy.ts) | `df304664da5b8b6e1e4d8090d2dac3afce3c6b5576422f1c259026c9d0391ab9` |
 | [apps/patient-portal/src/content/care-team-copy.ts](../apps/patient-portal/src/content/care-team-copy.ts) | `043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9` |
 | [apps/patient-portal/src/content/symptom-history-copy.ts](../apps/patient-portal/src/content/symptom-history-copy.ts) | `ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e` |
 | [apps/patient-portal/src/content/visits-copy.ts](../apps/patient-portal/src/content/visits-copy.ts) | `f757d83730909d6a74f3ec372db59a018d9c522e7b351680042f53e4e3efca41` |
@@ -119,7 +119,7 @@ across screens; do not infer that similar strings have the same clinical context
 | apps/patient-portal/src/content/chat-copy.ts:159 / `getChatControlsCopy.originalUnknown` | Original message · language not recorded | Mensaje original · idioma no registrado |
 | apps/patient-portal/src/content/chat-copy.ts:159 / `getChatControlsCopy.live` | Live response | Respuesta en curso |
 | apps/patient-portal/src/content/chat-copy.ts:159 / `getChatControlsCopy.listen` | Listen | Escuchar |
-| apps/patient-portal/src/content/chat-copy.ts:160 / `getChatControlsCopy.humanOriginal` | Messages appear as written, without automatic translation. | Los mensajes se muestran tal como se escribieron, sin traducción automática. |
+| apps/patient-portal/src/content/chat-copy.ts:160 / `getChatControlsCopy.humanOriginal` | Your messages are sent as you write them. If your care team writes in another language, you will see a reviewed translation and can view the original. | Tus mensajes se envían tal como los escribes. Si tu equipo escribe en otro idioma, verás una traducción revisada y podrás ver el original. |
 | apps/patient-portal/src/content/chat-copy.ts:162 / `getChatControlsCopy.sending` | Sending… | Enviando… |
 | apps/patient-portal/src/content/chat-copy.ts:162 / `getChatControlsCopy.notSent` | Not sent | No se envió |
 | apps/patient-portal/src/content/chat-copy.ts:162 / `getChatControlsCopy.retrySend` | Retry | Reintentar |
