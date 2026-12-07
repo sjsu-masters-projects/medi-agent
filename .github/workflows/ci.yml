@@ -457,9 +457,10 @@ jobs:
             minimums: test_medication_confirmations_postgres=17 test_medication_question_alert_postgres=10
           - name: symptom-review-notifications
             # The patient notice when a care team reviews a confirmed report and the report id
-            # on the hand-off message (095), on the whole ledger. Disposable containers.
-            files: tests/integration/test_symptom_review_notifications_postgres.py
-            minimums: test_symptom_review_notifications_postgres=8
+            # on the hand-off message (095), and browser-role access to clinician messages
+            # (109), on the whole ledger. Disposable containers.
+            files: tests/integration/test_symptom_review_notifications_postgres.py tests/integration/test_clinician_messages_rls_postgres.py
+            minimums: test_symptom_review_notifications_postgres=8 test_clinician_messages_rls_postgres=5
           - name: chat-safety
             image: postgres:16-alpine
             # Safety-floor alerts: every floor rule is accepted, typed and delivered (059, 097),
