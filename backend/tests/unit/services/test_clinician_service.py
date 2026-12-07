@@ -1543,3 +1543,30 @@ async def test_clinic_filter_does_not_list_the_same_patient_via_another_clinics_
     with _real_scope(service, SHARED_LINKS, [CLINIC_ID, CLINIC_B_ID]):
         rows = await service.get_patients(uuid4(), UUID(CLINIC_ID))
     assert [(r["id"], r["clinic_name"]) for r in rows] == [("p-a", "Clinic A")]
+
+
+@pytest.mark.asyncio
+async def test_build_adherence_series_buckets_by_patient_local_day(service):
+    # 8 AM and 9 PM Pacific on the same local day straddle UTC midnight.
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("America/Los_Angeles")
+    local_yesterday = datetime.now(zone).date() - timedelta(days=1)
+    morning = datetime.combine(local_yesterday, datetime.min.time(), tzinfo=zone) + timedelta(
+        hours=8
+    )
+    evening = morning + timedelta(hours=13)
+    service._execute = AsyncMock(  # type: ignore[method-assign]
+        return_value=_response(
+            data=[
+                {"status": "taken", "target_type": "medication", "logged_at": morning.isoformat()},
+                {"status": "taken", "target_type": "medication", "logged_at": evening.isoformat()},
+            ]
+        )
+    )
+    series = await service._build_adherence_series(uuid4(), _open_scope(), "America/Los_Angeles")
+
+    by_date = {row["date"]: row for row in series}
+    assert by_date[local_yesterday.isoformat()]["completed"] == 2
+    assert sum(row["expected"] for row in series) == 2
+    assert series[-1]["date"] == datetime.now(zone).date().isoformat()
