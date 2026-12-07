@@ -92,15 +92,27 @@ def conversation_title(first_message: str) -> str:
     return text[:TITLE_CHARS].rsplit(" ", 1)[0].rstrip(",.;:") + "…"
 
 
+# (subject, body start) of each notice that alerting writes for the assigned clinicians:
+# chat escalations, confirmed-symptom hand-offs, high-severity draft answers and possible
+# medication errors. They share the patient's message rows but are not addressed to them.
+_CLINICIAN_NOTICES = (
+    ("Urgent patient chat escalation", "Chat escalation flagged ("),
+    ("Patient-confirmed symptom for review", "Patient confirmed: "),
+    ("High-severity patient-confirmed symptom", "Patient confirmed: "),
+    ("High-severity symptom answer for review", "A patient provided a high-severity answer "),
+    ("Same-day review: possible patient medication error", "Possible medication error "),
+)
+
+
 def is_internal_chat_alert(message: dict[str, Any]) -> bool:
     """Recognize reserved operational notices, including existing stored alerts.
 
     Keep clinician-authored messages intact; a generic urgent subject alone is not
     enough to identify an automated notice. Do not delete the underlying alert.
     """
-    return message.get("subject") == "Urgent patient chat escalation" and str(
-        message.get("body") or ""
-    ).startswith("Chat escalation flagged (")
+    subject = message.get("subject")
+    body = str(message.get("body") or "")
+    return any(subject == s and body.startswith(start) for s, start in _CLINICIAN_NOTICES)
 
 
 class ConversationStateConflictError(Exception):
@@ -442,6 +454,8 @@ class ChatService:
             self.db.table("clinician_messages")
             .select("id, clinician_id, patient_id, channel, subject, body, is_read, created_at")
             .eq("patient_id", patient_id)
+            # Only a confirmed-symptom hand-off to the care team carries a report id.
+            .is_("symptom_report_id", "null")
             .order("created_at", desc=True)
             .limit(limit)
         )

@@ -22,7 +22,7 @@ def mock_db():
     table = MagicMock()
     db.table.return_value = table
 
-    for method in ["select", "eq", "order", "limit", "lt", "insert", "update"]:
+    for method in ["select", "eq", "is_", "order", "limit", "lt", "insert", "update"]:
         getattr(table, method).return_value = table
 
     return db
@@ -256,6 +256,43 @@ async def test_patient_messages_exclude_internal_alerts_but_preserve_real_replie
     result = await ChatService(mock_db).get_recent_clinician_messages("synthetic-patient")
     assert result == [reply, urgent_reply]
     mock_db.table().select().eq.assert_called_once_with("patient_id", "synthetic-patient")
+
+
+@pytest.mark.asyncio
+async def test_patient_messages_exclude_every_clinician_notice(mock_db):
+    notices = [
+        {
+            "id": "symptom",
+            "subject": "Patient-confirmed symptom for review",
+            "body": "Patient confirmed: headache. Severity: 6/10. Review the confirmed summary and "
+            "patient-reported products. A cause has not been established.",
+        },
+        {
+            "id": "severe-symptom",
+            "subject": "High-severity patient-confirmed symptom",
+            "body": "Patient confirmed: chest pain. Severity: 9/10. Review the confirmed summary.",
+        },
+        {
+            "id": "draft-answer",
+            "subject": "High-severity symptom answer for review",
+            "body": "A patient provided a high-severity answer in an unsubmitted symptom draft. "
+            "Check on the patient. Private answers are not included.",
+        },
+        {
+            "id": "medication-error",
+            "subject": "Same-day review: possible patient medication error",
+            "body": "Possible medication error reported in chat (urgent/medication_question). "
+            "Same-day review is recommended; this is not an emergency alert.",
+        },
+    ]
+    reply = {"id": "reply", "subject": "Your results", "body": "Patient confirmed: all good."}
+    mock_db.table().execute.return_value = _response([*notices, reply])
+
+    result = await ChatService(mock_db).get_recent_clinician_messages("synthetic-patient")
+
+    assert result == [reply]
+    # Linked hand-offs are excluded by their report id before the page limit applies.
+    mock_db.table().is_.assert_called_once_with("symptom_report_id", "null")
 
 
 @pytest.mark.asyncio
