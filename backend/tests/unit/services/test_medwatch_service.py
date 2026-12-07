@@ -1046,6 +1046,7 @@ def test_prefill_maps_each_item_from_its_stored_source() -> None:
         "10",
         "MILLIGRAM(S) - MG",
     )
+    assert (product.strength, product.strength_unit) == ("10", "MILLIGRAM(S) - MG")
     assert (product.frequency, product.route) == ("Daily", "Oral")
     assert (product.therapy_start, product.therapy_stop, product.ongoing) == (
         "2026-09-01",
@@ -1337,3 +1338,28 @@ def test_patient_dechallenge_answer_fills_d7_with_patient_attribution() -> None:
     entry = _by_path(evidence)["section_d.product_1.abated"][0]
     assert entry["source_type"] == "patient_confirmed_adr_evidence"
     assert entry["excerpt"] == "It eased when my clinician paused it."
+
+
+@pytest.mark.parametrize(
+    ("dosage", "expected"),
+    [
+        ("40 mg", ("40", "MILLIGRAM(S) - MG")),
+        ("250 mcg", ("250", "MICROGRAM(S) - UGM")),
+        ("1.5 g", ("1.5", "GRAM(S) - GM")),
+        ("5 mL", ("5", "MILLILITRE(S) - ML")),
+        ("100 IU", ("100", "INTERNATIONAL UNIT(S) - IU")),
+        ("1 puff", ("", None)),
+        ("10 units", ("", None)),
+        ("10-20 mg", ("", None)),
+        ("one tablet", ("", None)),
+    ],
+)
+def test_d1_strength_is_prefilled_only_from_an_unambiguous_number_and_unit(
+    dosage, expected
+) -> None:
+    medication = {**_sources().medication, "dosage": dosage}
+    form, evidence = build_form_3500(_sources(medication=medication))
+    product = form.section_d.product_1
+    assert (product.strength, product.strength_unit) == expected
+    assert ("section_d.product_1.strength" in _by_path(evidence)) == bool(expected[0])
+    assert (product.diagnosis_for_use, product.therapy_start) == ("", "2026-09-01")

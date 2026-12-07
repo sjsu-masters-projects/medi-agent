@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 from pypdf import PdfReader, PdfWriter
 
+from app.models.medwatch_form_3500 import TestRow as B6Row
 from app.services.medwatch_3500 import pdf as pdf_module
 from app.services.medwatch_3500.field_map import FIELD_MAP, map_form
 from app.services.medwatch_3500.pdf import (
@@ -235,3 +236,24 @@ def test_property_10_corpus_sets_every_mapped_field_and_option() -> None:
             if display.strip() and display != "AS NECESSARY - AN"
         }
         assert seen == options, stem
+
+
+def test_b6_row_prints_test_colon_result_as_entered_with_ranges_and_date_apart() -> None:
+    form = empty_form().model_copy(deep=True)
+    form.section_b.tests = [
+        B6Row(
+            test="Creatine kinase (CK): 412 U/L",
+            low_range="30",
+            high_range="200",
+            date="2026-10-02",
+        ),
+        B6Row(test="TSH: 2.1 mIU/L"),
+    ]
+    values = _terminal_values(_open(render_form_3500(form, DRAFT_ID)))
+    mapped = map_form(form).acroform
+    by_path = {entry.model_path: entry.acroform for entry in FIELD_MAP}
+    assert values[by_path["section_b.tests[0].test"]] == "Creatine kinase (CK): 412 U/L"
+    assert values[by_path["section_b.tests[0].low_range"]] == "30"
+    assert values[by_path["section_b.tests[0].high_range"]] == "200"
+    assert values[by_path["section_b.tests[1].test"]] == "TSH: 2.1 mIU/L"
+    assert " and " not in mapped[by_path["section_b.tests[0].test"]]

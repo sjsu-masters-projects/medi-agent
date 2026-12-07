@@ -630,7 +630,7 @@ export function MedWatchDraftCard({
                             ) : null}
                             {b.tests.map((row, index) => (
                                 <div className="space-y-3 rounded-lg border border-line p-3" key={index}>
-                                    <TextField disabled={disabled} label={`Test ${index + 1}: test and result`} maxLength={500} onChange={(value) => update((next) => { next.section_b.tests[index].test = value; })} value={row.test} warnings={warningsFor(`section_b.tests[${index}].test`)} />
+                                    <TextField disabled={disabled} hint="Creatine kinase (CK): 412 U/L" label={`Test ${index + 1}: test name: result and unit`} maxLength={500} onChange={(value) => update((next) => { next.section_b.tests[index].test = value; })} value={row.test} warnings={warningsFor(`section_b.tests[${index}].test`)} />
                                     <div className="grid gap-3 sm:grid-cols-3">
                                         <TextField disabled={disabled} label={`Test ${index + 1}: low range`} maxLength={50} onChange={(value) => update((next) => { next.section_b.tests[index].low_range = value; })} value={row.low_range} warnings={warningsFor(`section_b.tests[${index}].low_range`)} />
                                         <TextField disabled={disabled} label={`Test ${index + 1}: high range`} maxLength={50} onChange={(value) => update((next) => { next.section_b.tests[index].high_range = value; })} value={row.high_range} warnings={warningsFor(`section_b.tests[${index}].high_range`)} />
