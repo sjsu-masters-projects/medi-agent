@@ -516,7 +516,7 @@ const SIMPLE_PATH_LABELS: Record<string, string> = {
 };
 
 const ROW_FIELD_LABELS: Record<string, string> = {
-    test: "Test and result",
+    test: "Test name: result and unit",
     low_range: "Low range",
     high_range: "High range",
     date: "Date",

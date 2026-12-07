@@ -22,6 +22,7 @@ import pytest
 from app.core.exceptions import NotFoundError, ValidationError
 from app.models.auth import CurrentUser
 from app.models.care_conversation import ConfirmedTranslation, ConversationSend
+from app.safety.triage_copy import OUTER_FALLBACK_COPY, SYMPTOM_OFFER_ACK_COPY, TRIAGE_COPY
 from app.services.care_conversation_service import CareConversationService
 from app.services.clinician_service import ClinicianService
 
@@ -140,6 +141,73 @@ class TestAttachingTranscriptTranslations:
         messages = [{"role": "user", "content": SPANISH_TURN}]
         await self._attach(messages)
         assert "translation_pending" not in messages[0]
+
+
+@pytest.mark.asyncio
+class TestFixedRepliesShowTheirReviewedEnglish:
+    """A fixed Nora reply has approved wording in both languages; show that, not a model's."""
+
+    async def test_the_symptom_offer_acknowledgement_is_translated_without_a_model(self) -> None:
+        messages = [
+            _turn(SYMPTOM_OFFER_ACK_COPY["es-MX"]["ack"], role="assistant"),
+        ]
+        service = _clinician_service()
+        with patch(
+            "app.services.message_translation.MessageTranslationService.get_translations_for_messages",
+            AsyncMock(return_value={}),
+        ) as stored:
+            await service._attach_transcript_translations(messages)
+        stored.assert_not_awaited()
+        assert messages[0]["translation"] == SYMPTOM_OFFER_ACK_COPY["en-US"]["ack"]
+        assert messages[0]["translation_guard_passed"] is True
+        assert messages[0]["translation_model_id"] == "reviewed-fixed-copy"
+        assert "translation_pending" not in messages[0]
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "emergency_response",
+            "mental_health_emergency_response",
+            "medication_error_response",
+            "fallback_document_question",
+            "fallback_mental_health",
+            "service_unavailable",
+        ],
+    )
+    async def test_every_fixed_triage_reply_is_covered(self, key: str) -> None:
+        messages = [_turn(TRIAGE_COPY["es-MX"][key], role="assistant")]
+        await _clinician_service()._attach_transcript_translations(messages)
+        assert messages[0]["translation"] == TRIAGE_COPY["en-US"][key]
+
+    async def test_the_outer_fallback_is_covered(self) -> None:
+        messages = [_turn(OUTER_FALLBACK_COPY["es-MX"]["outer_fallback"], role="assistant")]
+        await _clinician_service()._attach_transcript_translations(messages)
+        assert messages[0]["translation"] == OUTER_FALLBACK_COPY["en-US"]["outer_fallback"]
+
+    async def test_a_reply_that_only_resembles_fixed_copy_is_still_machine_translated(
+        self,
+    ) -> None:
+        messages = [_turn(SYMPTOM_OFFER_ACK_COPY["es-MX"]["ack"] + " Gracias.", role="assistant")]
+        with patch(
+            "app.services.message_translation.MessageTranslationService.get_translations_for_messages",
+            AsyncMock(return_value={}),
+        ):
+            await _clinician_service()._attach_transcript_translations(messages)
+        assert messages[0]["translation_pending"] is True
+
+    async def test_an_explicit_request_returns_the_reviewed_wording_without_a_model(self) -> None:
+        service = _clinician_service()
+        service._transcript_message = AsyncMock(  # type: ignore[method-assign]
+            return_value=_turn(SYMPTOM_OFFER_ACK_COPY["es-MX"]["ack"], role="assistant")
+        )
+        with patch(
+            "app.services.message_translation.MessageTranslationService.translate_and_store",
+            AsyncMock(),
+        ) as translate:
+            result = await service.translate_transcript_message(CLINICIAN, PATIENT, MESSAGE)
+        translate.assert_not_awaited()
+        assert result["translation"] == SYMPTOM_OFFER_ACK_COPY["en-US"]["ack"]
+        assert result["translation_model_id"] == "reviewed-fixed-copy"
 
 
 @pytest.mark.asyncio

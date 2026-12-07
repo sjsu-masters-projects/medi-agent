@@ -170,3 +170,72 @@ TRIAGE_COPY = {
         ),
     },
 }
+
+# Shown when the model labels a turn a reportable symptom: an acknowledgement only. The
+# offer to note it is a typed attachment the portal renders under this message.
+# Spanish wording is a draft pending LOC-001 approval.
+SYMPTOM_OFFER_ACK_COPY: dict[str, dict[str, str]] = {
+    "default": {
+        "ack": (
+            "I'm sorry you're dealing with that. Nothing is shared with your care team "
+            "unless you choose to."
+        )
+    },
+    Language.EN.value: {
+        "ack": (
+            "I'm sorry you're dealing with that. Nothing is shared with your care team "
+            "unless you choose to."
+        )
+    },
+    Language.ES.value: {
+        "ack": (
+            "Lamento que estés pasando por eso. No se comparte nada con tu equipo de "
+            "atención a menos que tú lo decidas."
+        )
+    },
+}
+
+# The outermost fallback: triage itself could not be reached. Every other tier is
+# localized through TRIAGE_COPY, so this one is too — a patient who wrote in Spanish
+# should not be answered in English at the moment the assistant is least useful.
+OUTER_FALLBACK_COPY: dict[str, dict[str, str]] = {
+    "default": {
+        "outer_fallback": (
+            "I'm having trouble reaching my care assistant right now. Your message is "
+            "saved. Please try again in a moment, and contact your care team directly "
+            "if this is urgent."
+        )
+    },
+    Language.EN.value: {
+        "outer_fallback": (
+            "I'm having trouble reaching my care assistant right now. Your message is "
+            "saved. Please try again in a moment, and contact your care team directly "
+            "if this is urgent."
+        )
+    },
+    Language.ES.value: {
+        "outer_fallback": (
+            "Estoy teniendo problemas para comunicarme con mi asistente de salud en este "
+            "momento. Tu mensaje quedó guardado. Vuelve a intentarlo en un momento y "
+            "contacta directamente a tu equipo clínico si esto es urgente."
+        )
+    },
+}
+
+
+def reviewed_english_for(content: str) -> str | None:
+    """The reviewed en-US wording of a fixed Spanish reply, or None for any other text.
+
+    Fixed replies have approved wording in both languages, so the clinician is shown that
+    wording rather than a model's translation of it (which a guard can reject, as it does for
+    "Nothing is shared"). Exact match only: anything else is a generated or human message.
+    """
+    text = content.strip()
+    for catalogue in (TRIAGE_COPY, OUTER_FALLBACK_COPY, SYMPTOM_OFFER_ACK_COPY):
+        spanish, english = catalogue.get(Language.ES.value), catalogue.get(Language.EN.value)
+        if not spanish or not english:
+            continue
+        for key, wording in spanish.items():
+            if wording.strip() == text and key in english:
+                return english[key]
+    return None
