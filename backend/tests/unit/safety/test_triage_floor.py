@@ -211,6 +211,48 @@ class TestTheFloor:
     @pytest.mark.parametrize(
         "message",
         [
+            "tomé dos tabletas de más",
+            "me tomé dos pastillas por error",
+            "tomé dos tabletas en vez de una",
+            "took two tablets by mistake",
+            "I took two pills instead of one",
+            "I took two tablets",
+            "tomé el doble",
+            "took an extra dose",
+            "tomé una o dos tabletas de más",
+            "I took one or two tablets too many",
+            "tomé una o dos tabletas extra",
+            "me tomé una o dos pastillas extra",
+            "tomé 1 o 2 dosis extra",
+            "I took one or two extra tablets",
+        ],
+    )
+    def test_two_unit_overdose_reports_still_fire_near_dose_ranges(self, message: str) -> None:
+        assert contains_medication_error_signal(message)
+
+    @pytest.mark.parametrize(
+        "message",
+        [
+            "Metformina 500 mg dos veces al día, lisinopril 20 mg y amlodipino 5 mg cada "
+            "mañana, y vitamina D de 1000 unidades al día. Para el dolor tomé paracetamol "
+            "de 500 mg, una o dos tabletas cuando lo necesito. No he empezado otros "
+            "medicamentos ni suplementos.",
+            "tomé paracetamol de 500 mg, una o dos tabletas cuando lo necesito",
+            "tomo 1 o 2 tabletas cada 6 horas",
+            "tomo de una a dos tabletas cada 8 horas",
+            "I take one or two tablets every 6 hours as needed",
+            "I take 1 to 2 tablets as needed",
+            "took 1-2 tablets for pain",
+            "I take one to two capsules when needed",
+        ],
+    )
+    def test_prescribed_dose_ranges_do_not_trip_the_medication_floor(self, message: str) -> None:
+        assert not contains_medication_error_signal(message)
+        assert deterministic_safety_floor(message) is None
+
+    @pytest.mark.parametrize(
+        "message",
+        [
             "I didn't take it twice",
             "I did not take a double dose",
             "I never took too many pills",

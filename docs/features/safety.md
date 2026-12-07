@@ -24,7 +24,8 @@ see operational alerts and approve every clinical action.
 1. Emergency rules are code in `app/safety`, not prompts. On a match the model is not
    consulted to confirm or phrase the answer. Precedence is self-harm, emergency symptom,
    then medication error. Matching handles negation and educational questions in en-US and
-   es-MX.
+   es-MX. A stated dose range ("one or two tablets as needed", "una o dos tabletas") is a
+   prescription, not a double dose; the same sentence still fires on "too many" or "de más".
 2. Escalation only moves up. A model or override may raise urgency, never lower it; the
    floor wins on emergencies; an adverse-effect signal raises routine to urgent.
 3. Safety wording comes only from the reviewed `TRIAGE_COPY` in both locales and is never
