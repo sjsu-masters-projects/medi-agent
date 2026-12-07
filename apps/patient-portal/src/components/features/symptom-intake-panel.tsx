@@ -226,10 +226,10 @@ export function SymptomIntakePanel({ locale: appLocale, sessionId = "default",
             {active && draft.preview && <section className="w-full max-w-[92%] space-y-3 rounded-[20px_20px_20px_6px] bg-surface p-4 shadow-[0_1px_0_rgba(16,32,43,.04)]" aria-live="polite">
                 <h3 className="font-semibold">{copy.summary}</h3><p className="whitespace-pre-line" lang={draft.locale}>{draft.preview.summary}</p>
                 {onReadAloud && <button className={button} onClick={() => onReadAloud(prompt, locale)}>{copy.listen}</button>}
-                <p className="text-sm text-ink-2">{copy.productReported}</p>
+                {!draft.preview.products_from_list_only && <p className="text-sm text-ink-2">{copy.productReported}</p>}
                 <h3 className="font-semibold">{copy.context}</h3>
                 {!draft.preview.context.medications.length && !draft.preview.context.facts.length && <p>{copy.emptyContext}</p>}
-                {draft.preview.context.medications.map((med, i) => <p key={i}>{[med.name, med.dose, med.frequency].filter((part) => typeof part === "string" || typeof part === "number").map(String).filter((part) => part.trim()).join(" · ")}</p>)}
+                {draft.preview.context.medications.map((med, i) => <p key={i}>{[med.name, med.dose, med.display_frequency ?? med.frequency].filter((part) => typeof part === "string" || typeof part === "number").map(String).filter((part) => part.trim()).join(" · ")}</p>)}
                 {draft.preview.context.facts.map((fact, i) => <p key={i}>{copy.factLabels[String(fact.fact_type)] ?? copy.recordDetail}: {recordValue(fact.value, copy.factFieldLabels, copy.recordDetail)} <cite className="text-xs text-muted">({typeof fact.document_id === "string"
                     ? <Link className="underline" href={buildRecordsDocumentHref(fact.document_id)}>{copy.recordSource} {i + 1}</Link> : <>{copy.recordSource} {i + 1}</>})</cite></p>)}
                 {draft.preview.context.excerpts.map((excerpt, i) => <blockquote className="border-l-2 border-brand pl-3" key={i}>{String(excerpt.text)} <cite className="text-xs text-muted">{typeof excerpt.document_id === "string"

@@ -138,13 +138,31 @@ def reports_no_other_products(text: Any) -> bool:
     return isinstance(text, str) and _without_punctuation(normalized(text)) in NO_OTHER_PRODUCTS
 
 
+_QUANTITY = r"(?:\d+|an?|one|two|three|four|five|six|seven|few|couple of|una?|uno|dos|tres|cuatro|cinco|seis|siete|unos|unas|varios|varias)"
+_UNIT = r"(?:minutos?|horas?|d[ií]as?|semanas?|mes(?:es)?|a[ñn]os?|minutes?|hours?|days?|weeks?|months?|years?)"
+_DAY = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)"
+_ONSET_TIME = re.compile(
+    rf"\bhace\s+{_QUANTITY}\s+{_UNIT}|\b(?:since|started|began|desde|empe[zóo]+)\s+(?:"
+    rf"hace\s+{_QUANTITY}\s+{_UNIT}|{_QUANTITY}\s+{_UNIT}\s+ago"
+    r"|yesterday|today|last\s+night|this\s+morning|ayer|anoche|anteayer|hoy|esta\s+ma[ñn]ana"
+    r"|(?:last|la|el|este|esta)\s+(?:week|month|semana|mes)(?:\s+pasad[oa])?"
+    rf"|(?:(?:last|on|el)\s+)?{_DAY}(?:\s+(?:morning|afternoon|evening|night|ma[ñn]ana|tarde|noche))?"
+    r")\b",
+    re.I,
+)
+
+
 def source_suggestions(text: str) -> dict[str, str | int]:
     """Quoted candidates require a separate patient acceptance; nothing is saved."""
     suggestions: dict[str, str | int] = {}
     if text.strip() and len(text) <= 1000:
         suggestions["description"] = text.strip()
     onset = re.search(r"\b(?:since|started|began|desde|empe[zóo]+)\s+([^.!?\n]{1,100})", text, re.I)
-    if onset:
+    timed = _ONSET_TIME.search(text)
+    if timed and re.match(r"\s+\w", text[timed.end() :]):
+        # The time expression runs straight into the rest of the sentence: quote only it.
+        suggestions["onset"] = timed[0].strip()
+    elif onset:
         suggestions["onset"] = onset[0].strip()
     rating = re.search(r"\b(10|[1-9])\s*(?:/|out of|de)\s*10\b", text, re.I)
     if rating:

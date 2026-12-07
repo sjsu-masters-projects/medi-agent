@@ -113,6 +113,12 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
     `record_confirmed` (a tapped active medicine, with the medicine ids and whether she added
     text). Clinicians see it as one muted line per answer; older answers have none and show
     no line. A severity chosen on the form (rating questions only) reads "Patient selected".
+    A product answered by tapping a listed medicine is worded "Medicine from your
+    list, confirmed by you" in the preview and summary (the clinician report says "from
+    patient's list, confirmed by patient"), and the "unverified, not added" note is left
+    out when that is the only product; a typed product keeps the unverified wording. The
+    preview shows the record context's frequency in the draft language (reviewed wording,
+    else a recognised phrase, else the record text); the saved context is not changed.
 20. Clinicians read a Spanish report in English without changing it: fixed labels and the
     unknown/declined phrases come from the English table, medication-list route and cadence
     labels map to their English labels, and the patient's own words keep the Spanish with a

@@ -50,6 +50,7 @@ from app.pharmacovigilance import (
     NaranjoQuestion,
     score_naranjo,
 )
+from app.safety.triage_copy import reviewed_english_for
 from app.services.acting_care_team import acting_care_team
 from app.services.care_plan_activity_scope import ActivityScope, plan_owner_by_target, visible_to
 from app.services.care_team_access import CareTeamAccessService, ClinicianAccess, PatientAccess
@@ -61,6 +62,8 @@ from app.services.reminder_schedule_service import ReminderScheduleService
 
 # The clinician portal is English; patient-facing wording is shown in that language.
 CLINICIAN_LOCALE = "en-US"
+#: Shown instead of a model id for a fixed reply whose English wording is itself reviewed.
+REVIEWED_COPY_MODEL_ID = "reviewed-fixed-copy"
 #: ``message_translations.source_table`` for Nora transcript turns (migration 068).
 _CHAT_SOURCE_TABLE = "chat_messages"
 
@@ -1334,11 +1337,18 @@ class ClinicianService:
         )
 
         try:
-            spanish = {
-                str(message["id"]): message
-                for message in messages
-                if message.get("id") and self._transcript_needs_translation(message)
-            }
+            spanish = {}
+            for message in messages:
+                if not message.get("id") or not self._transcript_needs_translation(message):
+                    continue
+                reviewed = reviewed_english_for(str(message.get("content") or ""))
+                if reviewed:
+                    message["translation"] = reviewed
+                    message["translation_locale"] = CLINICIAN_LOCALE
+                    message["translation_model_id"] = REVIEWED_COPY_MODEL_ID
+                    message["translation_guard_passed"] = True
+                else:
+                    spanish[str(message["id"])] = message
             if not spanish:
                 return
             stored = await MessageTranslationService(self.db).get_translations_for_messages(
@@ -1397,6 +1407,15 @@ class ClinicianService:
         }
         if not self._transcript_needs_translation(message):
             return result  # already English: nothing to translate
+
+        reviewed = reviewed_english_for(str(message["content"]))
+        if reviewed:
+            result.update(
+                translation=reviewed,
+                translation_guard_passed=True,
+                translation_model_id=REVIEWED_COPY_MODEL_ID,
+            )
+            return result
 
         service = MessageTranslationService(self.db)
         try:

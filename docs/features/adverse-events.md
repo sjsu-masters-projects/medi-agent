@@ -84,7 +84,11 @@ review, approve and download. MediAgent never files anything with the FDA.
 12. Prefill uses stored sources only; each filled field carries evidence attributed by the
     entry's own `source`. Reporter identity goes only in Section G. Unknown items stay blank (race, ethnicity, weight, reporter phone,
     address, occupation, B6 tests, sex for other genders). Section D abated and reappeared
-    fill only from a yes or no Naranjo answer.
+    fill only from a yes or no Naranjo answer. D1 strength and unit fill from the linked
+    medication's dosage only when it is a plain number with mg, mcg, g, mL or IU; anything
+    else stays blank. Indication (D4) and therapy dates remain clinician entries. A B6 row is
+    typed as `Test name: result unit` (for example `Creatine kinase (CK): 412 U/L`) and
+    prints as entered.
 13. The A1 identifier defaults to initials plus 4 characters derived from the draft id,
     never a name, email, phone or birth date; a saved identifier matching them gets 422.
     Patient or clinician names in B5, B6, B7 or F give warnings that approval must

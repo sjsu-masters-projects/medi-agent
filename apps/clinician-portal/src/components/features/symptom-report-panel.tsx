@@ -213,7 +213,9 @@ export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }:
                                     </dl>
                                 </>
                             )}
-                            {report.related_medication_name && <p className="mt-2 text-xs text-muted">Patient-named product: {report.related_medication_name}. Unverified until a clinician links it.</p>}
+                            {report.related_medication_name && <p className="mt-2 text-xs text-muted">{report.answers.some((a) => a.question_id === "product" && a.provenance === "record_confirmed")
+                                ? `Medicine from patient's list, confirmed by patient: ${report.related_medication_name}.`
+                                : `Patient-named product: ${report.related_medication_name}. Unverified until a clinician links it.`}</p>}
                         </section>
 
                         <section aria-labelledby="report-triage">

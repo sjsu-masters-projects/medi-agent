@@ -77,6 +77,13 @@ describe("translation provenance", () => {
         expect(await screen.findByText(/never approve this as patient-facing wording/i)).toBeInTheDocument();
     });
 
+    it("says a fixed reply's English is reviewed wording, not a model's output", async () => {
+        render(<TranslationInfo modelId="reviewed-fixed-copy" />);
+        fireEvent.click(screen.getByRole("button", { name: /may contain errors/i }));
+        expect(await screen.findByText(/no model produced it/i)).toBeInTheDocument();
+        expect(screen.queryByText(/Produced by/)).not.toBeInTheDocument();
+    });
+
     it("keeps the caveat reachable by keyboard, not hover alone", async () => {
         render(<TranslationInfo modelId="gemini-test" />);
         const trigger = screen.getByRole("button", { name: /may contain errors/i });

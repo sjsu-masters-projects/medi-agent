@@ -114,6 +114,25 @@ def test_source_candidates_quote_explicit_values_only():
     assert "severity" not in source_suggestions("A mild headache")
 
 
+@pytest.mark.parametrize(
+    ("text", "onset"),
+    [
+        (
+            "Desde hace una semana me duelen mucho los músculos de los muslos y los hombros. "
+            "Me subieron la dosis de atorvastatina el mes pasado.",
+            "Desde hace una semana",
+        ),
+        ("My head hurts since Tuesday and it is worse", "since Tuesday"),
+        ("It started yesterday I think", "started yesterday"),
+        ("Desde el lunes me mareo", "Desde el lunes"),
+        ("Hace dos días me duele la cabeza", "Hace dos días"),
+        ("Dizzy since the surgery I had", "since the surgery I had"),
+    ],
+)
+def test_onset_candidate_stops_at_the_time_expression(text, onset):
+    assert source_suggestions(text)["onset"] == onset
+
+
 @pytest.mark.asyncio
 async def test_voice_reply_uses_private_answer_boundary():
     svc = service()

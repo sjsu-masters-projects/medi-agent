@@ -5,14 +5,14 @@
   "scope": "exact paired interface copy only; no professional translation or clinical validation",
   "evidence": "spanish-interface-wording-2026-10-22.md",
   "snapshot": {
-    "row_count": 697,
-    "pairs_sha256": "ad58ef46a44874aa774927813571f0d8836536c12e597bfddc8fba95ace75b7b",
+    "row_count": 698,
+    "pairs_sha256": "97f5c20c16c6d4ff8f8f958b5d83df1db09665499266519413992062f3625b9a",
     "source_sha256": {
       "apps/patient-portal/src/content/chat-copy.ts": "68a36cfc9b2fd6a4724fb0f60b3f29ae0f66d83bc367d332363db6192af39d9a",
       "apps/patient-portal/src/content/care-team-copy.ts": "043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9",
       "apps/patient-portal/src/content/symptom-history-copy.ts": "ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e",
       "apps/patient-portal/src/content/visits-copy.ts": "f757d83730909d6a74f3ec372db59a018d9c522e7b351680042f53e4e3efca41",
-      "apps/patient-portal/src/content/symptom-intake-copy.ts": "db7dd157dc4b78c14a723c2622f34729cca50ff92837150308955c783e34dd8b",
+      "apps/patient-portal/src/content/symptom-intake-copy.ts": "96e85505b24ed7566cc8ddab06e69784bf220b92ce529752400a5079cb827697",
       "apps/patient-portal/src/content/medication-confirmation-copy.ts": "eeea959753c65c6c5efdec12daf9eb2a72070fce236c42deebbdb40138c8756c",
       "apps/patient-portal/src/content/reply-sources-copy.ts": "4c51318bbb6d181aa343bf8f496feedacb58032f5870fce18179d6fb2a824fda",
       "apps/patient-portal/src/app/(app)/profile/profile-copy.ts": "a8df7495058e93e633c6adb8f75bc7958c7226dbe72820d7734f70ba1a0e2bcc",
@@ -49,6 +49,11 @@
     {
       "date": "2026-12-07",
       "scope": "guided symptom intake: twelve new symptom-intake-copy.ts pairs plus the out-of-inventory INTAKE_CANDIDATE_STALE error string; no corrections",
+      "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
+    },
+    {
+      "date": "2026-12-07",
+      "scope": "intake wording fixes: one new symptom-intake-copy.ts pair (chooseOption) plus two out-of-inventory backend summary strings for a medicine confirmed from the patient list; no corrections",
       "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
     },
     {

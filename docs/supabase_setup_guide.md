@@ -124,6 +124,16 @@ The ledger applies files in order, so these notes matter only when a migration h
 prerequisite, a preflight or a backend dependency. Applying hosted SQL always needs
 separate explicit authorization for that target.
 
+`109_clinician_messages_patient_rls.sql` narrows browser access to `clinician_messages`.
+A patient no longer reads the notices alerting writes for her clinicians (rows linked to a
+symptom report, or with a reserved alert subject) and can no longer update any row
+(`clinmsg_patient_update` is dropped). `anon` loses every privilege and `authenticated` keeps
+only `SELECT` and `INSERT`. Clinician policies and the service role are unchanged, and no row
+is rewritten. No application path depends on the removed access (the backend uses the
+service role), so it can be applied before or after any backend release. It still needs
+explicit authorization for the hosted target. A new alert subject must be added to the policy
+and to the backend notice list together.
+
 `102_document_explanation_presentations.sql` adds the service-only validated
 presentation cache for REC-001-UX. It retains one current entry per document/locale,
 with a source fingerprint and format version, and cascades on document removal.

@@ -102,6 +102,28 @@ def split_dose(text: str) -> tuple[str, str] | None:
     return match[1], unit
 
 
+_STRENGTH_UNITS = {
+    "mg": "MILLIGRAM(S) - MG",
+    "mcg": "MICROGRAM(S) - UGM",
+    "µg": "MICROGRAM(S) - UGM",
+    "g": "GRAM(S) - GM",
+    "ml": "MILLILITRE(S) - ML",
+    "iu": "INTERNATIONAL UNIT(S) - IU",
+}
+
+
+def split_strength(text: str) -> tuple[str, str] | None:
+    """``("40", "MILLIGRAM(S) - MG")`` for ``"40 mg"``; ``None`` unless a plain number and
+    one of mg, mcg, g, mL or IU."""
+    match = _DOSE.fullmatch(text)
+    if not match:
+        return None
+    unit = _STRENGTH_UNITS.get(match[2].replace(" ", "").casefold())
+    if unit is None or len(match[1]) > 50:
+        return None
+    return match[1], unit
+
+
 def past_date(value: object, today: date) -> str | None:
     """A parsed date that is not after ``today``, else ``None``."""
     iso = coerce_date(value)

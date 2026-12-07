@@ -98,6 +98,18 @@ describe("SymptomReportPanel", () => {
         expect(screen.getAllByText(/confirmed by patient|Patient typed|Patient spoke/)).toHaveLength(4);
     });
 
+    it("words a product picked from the patient's list as confirmed, and a typed one as unverified", async () => {
+        const product = (provenance: SymptomReportAnswer["provenance"]) => ({ question_id: "product", label: "Product", state: "answered" as const, display: "Atorvastatin", wording: null, captured_at: null, provenance });
+        vi.mocked(fetchSymptomReport).mockResolvedValue({ ...base, related_medication_name: "Atorvastatin", answers: [product("record_confirmed")] });
+        const { unmount } = render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        expect(await screen.findByText("Medicine from patient's list, confirmed by patient: Atorvastatin.")).toBeInTheDocument();
+        expect(screen.queryByText(/Unverified until a clinician links it/)).not.toBeInTheDocument();
+        unmount();
+        vi.mocked(fetchSymptomReport).mockResolvedValue({ ...base, related_medication_name: "Atorvastatin", answers: [product("patient_typed")] });
+        render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        expect(await screen.findByText("Patient-named product: Atorvastatin. Unverified until a clinician links it.")).toBeInTheDocument();
+    });
+
     it("shows no source lines or note for legacy answers", async () => {
         vi.mocked(fetchSymptomReport).mockResolvedValue(base);
         render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);

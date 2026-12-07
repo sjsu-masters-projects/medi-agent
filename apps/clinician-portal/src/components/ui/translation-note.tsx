@@ -27,6 +27,9 @@ function modelLabel(modelId?: string | null): string {
     if (id === "offline-translation-stub") {
         return "Produced by the offline translation stub, not a model. Test environments only — never approve this as patient-facing wording.";
     }
+    if (id === "reviewed-fixed-copy") {
+        return "This is a fixed Nora reply. Its English wording was written and reviewed with the Spanish, so no model produced it.";
+    }
     return `Produced by ${id}.`;
 }
 
