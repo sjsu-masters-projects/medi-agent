@@ -62,6 +62,8 @@ Spanish only where it is exactly what the patient sees or the original evidence.
     is authorized like a read, and is idempotent. Portals request at most three at once.
     A patient sees a translation as main text only if its locale is theirs; the clinician
     portal only for `en-US`.
+    A fixed Nora reply (emergency, symptom-offer, fallback copy) shows its reviewed English
+    wording directly, without a model, so a guard cannot hide it.
 11. A reply preview returns the wording the patient will receive and its back-translation.
     The confirmed wording is what is stored and sent, and the server re-runs the guards
     on it. A guard-rejected translation is never offered: the reply goes in English with
