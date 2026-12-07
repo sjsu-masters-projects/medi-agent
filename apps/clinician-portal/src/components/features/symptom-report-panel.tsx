@@ -45,6 +45,12 @@ function humanize(code: string) {
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : code;
 }
 
+/** The care team's own label starts with its recorded role or specialty, which may be stored in lower case (F14). */
+function teamLabel(label: string) {
+    const trimmed = label.trim();
+    return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : label;
+}
+
 function languageName(locale: string | null | undefined) {
     return locale ? LANGUAGE_NAMES[locale] ?? locale : "Not recorded";
 }
@@ -176,7 +182,7 @@ export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }:
                             <ol className="mt-2 space-y-2">
                                 {report.events.map((event) => (
                                     <li key={`${event.kind}-${event.at}`} className="text-sm text-ink-2">
-                                        {EVENT_LABEL[event.kind] ?? humanize(event.kind)}{event.actor_name ? ` by ${event.actor_name}` : ""}{event.team_label ? ` (${event.team_label})` : ""}
+                                        {EVENT_LABEL[event.kind] ?? humanize(event.kind)}{event.actor_name ? ` by ${event.actor_name}` : ""}{event.team_label ? ` (${teamLabel(event.team_label)})` : ""}
                                         <span className="block text-xs text-muted"><time dateTime={event.at}>{when(event.at, report.timezone)}</time></span>
                                     </li>
                                 ))}
@@ -189,7 +195,7 @@ export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }:
                 <footer className="shrink-0 space-y-2 border-t border-line px-5 py-3">
                     {others.map((item) => (
                         <p key={item.care_team_id} className="text-sm text-ink-2">
-                            Also reviewed by {[item.team_label, item.reviewed_by_name].filter(Boolean).join(" · ") || "another care team"} <span className="text-xs text-muted">{when(item.reviewed_at, report.timezone)}</span>
+                            Also reviewed by {[item.team_label ? teamLabel(item.team_label) : null, item.reviewed_by_name].filter(Boolean).join(" · ") || "another care team"} <span className="text-xs text-muted">{when(item.reviewed_at, report.timezone)}</span>
                         </p>
                     ))}
                     {failed === "review" && <p role="alert" className="text-sm text-risk-ink">Could not mark this report reviewed. Nothing was changed; try again.</p>}

@@ -133,7 +133,7 @@ describe("cross-plan conflicts in the care-plan draft review", () => {
         expect(screen.queryByTestId("conflict-summary")).not.toBeInTheDocument();
     });
 
-    it("asks the other care team and shows a waiting state that still blocks publication", async () => {
+    it("asks the other care team and says what was asked and that a reply will not clear it, while it still blocks publication", async () => {
         setup(review(conflict()));
         vi.mocked(resolveConflict).mockResolvedValue({ fingerprint: "fp-1", resolution: "ask_other_team", replayed: false });
         const approve = await renderPanel();
@@ -143,7 +143,10 @@ describe("cross-plan conflicts in the care-plan draft review", () => {
         vi.mocked(fetchCrossPlanReview).mockResolvedValue(review(conflict({ asked_other_team: true })));
         fireEvent.click(screen.getByRole("button", { name: "Send to the other care team" }));
         await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith("p", "v2", "fp-1", { resolution: "ask_other_team", reason: "Can we agree on 200 mg?" }));
-        expect(await screen.findByTestId("waiting-state")).toHaveTextContent("Waiting for Dr. Lee");
+        const note = await screen.findByTestId("waiting-state");
+        expect(note).toHaveTextContent("Asked Dr. Lee.");
+        expect(note).toHaveTextContent("does not clear this conflict");
+        expect(note).not.toHaveTextContent(/Waiting for/);
         expect(approve).toBeDisabled();
     });
 
