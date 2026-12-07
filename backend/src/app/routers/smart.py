@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse, RedirectResponse
+from pydantic import ValidationError as PydanticValidationError
 from supabase import Client
 
 from app.config import settings
@@ -135,7 +136,12 @@ async def smart_callback(
         result = service.handle_callback(
             state=state, code=code, error=error, error_description=error_description
         )
-    except (AuthorizationError, ExternalServiceError, ValidationError) as exc:
+    except (
+        AuthorizationError,
+        ExternalServiceError,
+        PydanticValidationError,
+        ValidationError,
+    ) as exc:
         # Do not strand the clinician on an API JSON error. Only a provider error
         # tied to a live launch session is surfaced, and only in its sanitized
         # form; raw provider text is never reflected. The next attempt must start fresh.
