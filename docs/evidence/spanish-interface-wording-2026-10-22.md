@@ -219,6 +219,20 @@ No corrections were needed.
 The receipt was renewed after this comparison under the existing requester-accepted
 project review method. It is not professional translation or clinical validation.
 
+## Addendum: care-team conversation notice (December 7)
+
+One paired row in `apps/patient-portal/src/content/chat-copy.ts` (`humanOriginal`) was
+replaced because the old text said messages are never translated, while a care-team reply
+written in another language shows a reviewed translation with "Ver original". The new
+wording was compared for meaning, tú register and who writes what. No corrections were needed.
+
+| Source/key | Review | Accepted Spanish |
+| --- | --- | --- |
+| `humanOriginal` | Accurate; the patient's messages stay as written, and a care-team reply in another language is a reviewed translation with the original available | Tus mensajes se envían tal como los escribes. Si tu equipo escribe en otro idioma, verás una traducción revisada y podrás ver el original. |
+
+The receipt was renewed after this comparison under the existing requester-accepted
+project review method.
+
 ## Addendum: symptom report severity label (December 7)
 
 One changed pair in `backend/src/app/services/symptom_report_presenter.py`: the severity

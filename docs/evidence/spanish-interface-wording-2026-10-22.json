@@ -6,9 +6,9 @@
   "evidence": "spanish-interface-wording-2026-10-22.md",
   "snapshot": {
     "row_count": 698,
-    "pairs_sha256": "97f5c20c16c6d4ff8f8f958b5d83df1db09665499266519413992062f3625b9a",
+    "pairs_sha256": "308eeee30141e5d20f255a93329bac906c62dc4a51608188aee544ec9e16c3aa",
     "source_sha256": {
-      "apps/patient-portal/src/content/chat-copy.ts": "68a36cfc9b2fd6a4724fb0f60b3f29ae0f66d83bc367d332363db6192af39d9a",
+      "apps/patient-portal/src/content/chat-copy.ts": "df304664da5b8b6e1e4d8090d2dac3afce3c6b5576422f1c259026c9d0391ab9",
       "apps/patient-portal/src/content/care-team-copy.ts": "043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9",
       "apps/patient-portal/src/content/symptom-history-copy.ts": "ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e",
       "apps/patient-portal/src/content/visits-copy.ts": "f757d83730909d6a74f3ec372db59a018d9c522e7b351680042f53e4e3efca41",
@@ -54,6 +54,11 @@
     {
       "date": "2026-12-07",
       "scope": "intake wording fixes: one new symptom-intake-copy.ts pair (chooseOption) plus two out-of-inventory backend summary strings for a medicine confirmed from the patient list; no corrections",
+      "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
+    },
+    {
+      "date": "2026-12-07",
+      "scope": "care-team conversation notice: one replaced chat-copy.ts pair (humanOriginal) so the notice matches reviewed translations of care-team replies; no corrections",
       "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
     },
     {
