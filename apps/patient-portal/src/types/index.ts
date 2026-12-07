@@ -24,6 +24,8 @@ export type {
     SymptomIntake,
     IntakeQuestion,
     IntakeAnswer,
+    IntakeBatchItem,
+    IntakeMedicationOption,
     AdherenceLog,
     AdherenceStats,
     FeedTask,

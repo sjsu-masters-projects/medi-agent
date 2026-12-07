@@ -7,9 +7,10 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
 ## What it does
 
 - **Offer and questions.** After a first-person, non-emergency symptom, Nora asks whether to
-  note it for the care team; nothing exists until yes (typed or spoken). Then one approved
-  question at a time, "Private until you confirm", answered by typing, voice, "I don't
-  know", "Prefer not to answer", or a quoted suggestion.
+  note it for the care team; nothing exists until yes (typed or spoken). Then approved
+  questions, "Private until you confirm", shown one at a time or in groups in release order,
+  answered by typing, voice, "I don't know", "Prefer not to answer", a quoted suggestion, or
+  (for the product and other-medicines questions) a tap on one of her active medicines.
 - **Review.** The preview separates what the patient reported (including unknown and
   declined), cited record context, and a summary. Confirming needs the consent checkbox and
   **Confirm and share with my care team**. Cancel creates no report.
@@ -20,8 +21,9 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
 ## Rules it must keep
 
 1. The deterministic safety floor runs before any intake work on every patient text: the
-   source message, each answer, reply and correction, and the whole ledger again at preview
-   and confirm. A hit sets `interrupted_safety`, which cannot be resumed or confirmed.
+   source message, each answer, reply and correction, every item of a grouped submit before
+   any item is stored, and the whole ledger again at preview and confirm. A hit sets
+   `interrupted_safety`, which cannot be resumed or confirmed.
 2. Emergency direction never waits for storage, retrieval or a model. Its care-team alert is
    independent of any report, retained for retry, and never reported sent unless saved. "No
    rule matched" is not clearance: unanswered red flags show as unknown, never negative.
@@ -42,15 +44,24 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
    and never become "no", empty text, zero or an estimate. Severity is a patient-chosen 1
    to 10 or null, never inferred from words, documents or a model; reports show "unknown".
 7. Questions come only from the approved release pinned to the draft by version and hash:
-   fixed order, at most 12 ids, resolved ids never re-asked. No model writes a question,
-   picks a branch or answers for the patient. A new release never alters a draft or report.
+   fixed order, at most 12 ids, resolved ids never re-asked. They may be shown in groups;
+   a grouped submit (`answer-batch`) is validated whole, then saved in release order one
+   answer at a time through the same checks and revisioned write as a single answer, with
+   per-item mutation ids derived from the batch id, so repeating it finishes a partial save.
+   No model writes a question, picks a branch or answers for the patient. A new release
+   never alters a draft or report.
 8. Any answer change returns a ready draft to `collecting` and discards the preview.
    Terminal drafts (confirmed, cancelled, interrupted) accept no ordinary mutation.
-9. Record context is evidence, not testimony, and never fills an answer. It is gathered
-   only for a patient-named product matched by trimmed, case-insensitive name to active
-   medications, capped at 4 medications, 5 approved facts and 2 cited excerpts of 500
-   characters. Eligibility is rechecked at read, preview, confirm and commit; a withdrawn
-   source hides the preview. Clinician reads drop `context`.
+9. Record context is evidence, not testimony, and never fills an answer by itself. For
+   the product and other-medicines questions an open draft lists the patient's own active
+   medicines (first 8 by name, labelled in the draft locale, patient-only like the draft);
+   one becomes an answer only when she taps to confirm it. The server rebuilds that answer
+   from the current active record, ignores any browser value, and rejects an inactive,
+   unknown or other patient's medicine with one `INTAKE_CANDIDATE_STALE` error. Preview
+   context is gathered only for a patient-named product matched by trimmed,
+   case-insensitive name to active medications, capped at 4 medications, 5 approved facts
+   and 2 cited excerpts of 500 characters. Eligibility is rechecked at read, preview,
+   confirm and commit; a withdrawn source hides the preview. Clinician reads drop `context`.
 10. A patient-named product is labelled patient-reported and unverified. It links to a
     medication only on a unique exact active-list match, never creates or edits one, and an
     unlisted product raises a clinician review flag. Confirmation is testimony, not
@@ -96,6 +107,12 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
     reads the authoritative intake before any retry and reuses the same mutation or
     confirmation id; sign-out or an account switch discards draft state and aborts stale
     requests. Only the per-message offer dismissal may sit in browser storage.
+19. Every new answer carries server-set provenance: `patient_typed`, `patient_spoken`
+    (voice input), `patient_message_confirmed` (a quoted suggestion accepted unchanged; the
+    server rechecks it against the source message, otherwise it is `patient_typed`) or
+    `record_confirmed` (a tapped active medicine, with the medicine ids and whether she added
+    text). Clinicians see it as one muted line per answer; older answers have none and show
+    no line.
 
 ## Why it was built this way
 
@@ -119,7 +136,8 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
 
 - Backend (`backend/src/app/`): `routers/symptom_intakes.py`,
   `services/symptom_intake_service.py`, `services/symptom_report_history_service.py`,
-  `intake/`, `safety/intake_gate.py`, `safety/symptom_offer.py`, offer step in
+  `intake/` (medicine list and record answers in `intake/record_candidates.py`),
+  `safety/intake_gate.py`, `safety/symptom_offer.py`, offer step in
   `routers/chat.py`. Scripts: `publish_symptom_questions.py`, `preflight_symptom_intake.py`.
 - Migrations (`db/migrations/`): `060_confirmed_symptom_intake`,
   `071_confirmed_symptom_handoff`, `079_unlisted_product_review_alerts`,

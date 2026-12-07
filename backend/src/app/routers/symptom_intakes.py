@@ -11,6 +11,7 @@ from app.db.connection import get_db
 from app.models.auth import CurrentUser
 from app.models.symptom_intake import (
     IntakeAnswer,
+    IntakeAnswerBatch,
     IntakeConfirm,
     IntakeMutation,
     IntakePreview,
@@ -38,38 +39,47 @@ async def active(
     session_id: str = Query(default="default", min_length=1, max_length=128),
     service: SymptomIntakeService = Depends(intake_service),
 ) -> Any:
-    return await service.active(session_id)
+    return await service.with_medications(await service.active(session_id))
 
 
 @router.post("/symptom-intakes")
 async def start(data: IntakeStart, service: SymptomIntakeService = Depends(intake_service)) -> Any:
-    return await service.start(data)
+    return await service.with_medications(await service.start(data))
 
 
 @router.get("/symptom-intakes/{intake_id}")
 async def read(intake_id: UUID, service: SymptomIntakeService = Depends(intake_service)) -> Any:
-    return await service.read(intake_id)
+    return await service.with_medications(await service.read(intake_id))
 
 
 @router.post("/symptom-intakes/{intake_id}/answers")
 async def answer(
     intake_id: UUID, data: IntakeAnswer, service: SymptomIntakeService = Depends(intake_service)
 ) -> Any:
-    return await service.answer(intake_id, data)
+    return await service.with_medications(await service.answer(intake_id, data))
+
+
+@router.post("/symptom-intakes/{intake_id}/answer-batch")
+async def answer_batch(
+    intake_id: UUID,
+    data: IntakeAnswerBatch,
+    service: SymptomIntakeService = Depends(intake_service),
+) -> Any:
+    return await service.with_medications(await service.answer_batch(intake_id, data))
 
 
 @router.post("/symptom-intakes/{intake_id}/reply")
 async def reply(
     intake_id: UUID, data: IntakeReply, service: SymptomIntakeService = Depends(intake_service)
 ) -> Any:
-    return await service.reply(intake_id, data)
+    return await service.with_medications(await service.reply(intake_id, data))
 
 
 @router.post("/symptom-intakes/{intake_id}/cancel")
 async def cancel(
     intake_id: UUID, data: IntakeMutation, service: SymptomIntakeService = Depends(intake_service)
 ) -> Any:
-    return await service.cancel(intake_id, data)
+    return await service.with_medications(await service.cancel(intake_id, data))
 
 
 @router.get("/symptom-reports/{report_id}")
@@ -81,14 +91,14 @@ async def report(report_id: UUID, service: SymptomIntakeService = Depends(intake
 async def preview(
     intake_id: UUID, data: IntakePreview, service: SymptomIntakeService = Depends(intake_service)
 ) -> Any:
-    return await service.preview(intake_id, data.expected_revision)
+    return await service.with_medications(await service.preview(intake_id, data.expected_revision))
 
 
 @router.post("/symptom-intakes/{intake_id}/confirm")
 async def confirm(
     intake_id: UUID, data: IntakeConfirm, service: SymptomIntakeService = Depends(intake_service)
 ) -> Any:
-    return await service.confirm(intake_id, data)
+    return await service.with_medications(await service.confirm(intake_id, data))
 
 
 async def history_service(

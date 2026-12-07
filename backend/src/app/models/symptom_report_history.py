@@ -22,6 +22,11 @@ class ReportEvent(BaseModel):
     team_label: str | None = None
 
 
+AnswerProvenance = Literal[
+    "patient_typed", "patient_spoken", "patient_message_confirmed", "record_confirmed"
+]
+
+
 class ReportAnswer(BaseModel):
     """An answer exactly as the patient confirmed it, in the language they used."""
 
@@ -31,6 +36,8 @@ class ReportAnswer(BaseModel):
     display: str
     wording: str | None = None
     captured_at: datetime | None = None
+    provenance: AnswerProvenance | None = None
+    patient_added: bool = False
 
 
 class SymptomReportListItem(BaseModel):

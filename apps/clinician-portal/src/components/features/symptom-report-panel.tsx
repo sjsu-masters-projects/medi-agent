@@ -7,6 +7,7 @@ import {
     fetchSymptomReport,
     markSymptomReportReviewed,
     type ClinicianSymptomReport,
+    type SymptomReportAnswer,
 } from "@/services/clinicians";
 
 function when(value: string | null, timezone?: string | null) {
@@ -30,6 +31,12 @@ const EVENT_LABEL: Record<string, string> = {
     reviewed: "Marked reviewed",
 };
 
+const PROVENANCE_LABELS: Record<NonNullable<SymptomReportAnswer["provenance"]>, string> = {
+    patient_typed: "Patient typed",
+    patient_spoken: "Patient spoke (transcribed)",
+    patient_message_confirmed: "From patient's message to Nora, confirmed by patient",
+    record_confirmed: "From medication list, confirmed by patient",
+};
 const LANGUAGE_NAMES: Record<string, string> = { "en-US": "English", "es-MX": "Spanish (Mexico)" };
 const URGENCY_LABEL: Record<string, string> = { urgent: "Urgent", emergency: "Emergency" };
 const DELIVERY_LABEL: Record<string, string> = {
@@ -127,11 +134,23 @@ export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }:
                         <section aria-labelledby="report-answers">
                             <h4 id="report-answers" className="ma-section-heading">Confirmed answers · {languageName(report.locale)}</h4>
                             {report.answers.length === 0 ? <p className="mt-2 text-sm text-muted">No answers were saved with this report.</p> : (
-                                <dl lang={report.locale} className="divide-y divide-line">
-                                    {report.answers.map((answer) => (
-                                        <Row key={answer.question_id} label={answer.label}>{answer.display}</Row>
-                                    ))}
-                                </dl>
+                                <>
+                                    {report.answers.some((answer) => answer.provenance) && (
+                                        <p className="mt-1 text-xs text-muted">Each answer shows where it came from; every answer was confirmed by the patient.</p>
+                                    )}
+                                    <dl lang={report.locale} className="divide-y divide-line">
+                                        {report.answers.map((answer) => (
+                                            <Row key={answer.question_id} label={answer.label}>
+                                                {answer.display}
+                                                {answer.provenance && (
+                                                    <span className="mt-0.5 block text-xs text-muted" lang="en-US">
+                                                        {PROVENANCE_LABELS[answer.provenance]}{answer.patient_added ? "; patient added more" : ""}
+                                                    </span>
+                                                )}
+                                            </Row>
+                                        ))}
+                                    </dl>
+                                </>
                             )}
                             {report.related_medication_name && <p className="mt-2 text-xs text-muted">Patient-named product: {report.related_medication_name}. Unverified until a clinician links it.</p>}
                         </section>

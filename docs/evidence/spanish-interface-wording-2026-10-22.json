@@ -5,21 +5,21 @@
   "scope": "exact paired interface copy only; no professional translation or clinical validation",
   "evidence": "spanish-interface-wording-2026-10-22.md",
   "snapshot": {
-    "row_count": 685,
-    "pairs_sha256": "bdeae7a1ef4cb912edd34228df32582d98a7595e86f16941faf684d085842cfc",
+    "row_count": 697,
+    "pairs_sha256": "017fea382098102083ee5febcfd9d8efd7fc50c42853167f60a99a9fb9fccfdd",
     "source_sha256": {
       "apps/patient-portal/src/content/chat-copy.ts": "68a36cfc9b2fd6a4724fb0f60b3f29ae0f66d83bc367d332363db6192af39d9a",
       "apps/patient-portal/src/content/care-team-copy.ts": "043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9",
       "apps/patient-portal/src/content/symptom-history-copy.ts": "ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e",
       "apps/patient-portal/src/content/visits-copy.ts": "f757d83730909d6a74f3ec372db59a018d9c522e7b351680042f53e4e3efca41",
-      "apps/patient-portal/src/content/symptom-intake-copy.ts": "b3513a4ac75cf3f422e9390b4405fa24f5a7528629860f6936ee10a021338e85",
+      "apps/patient-portal/src/content/symptom-intake-copy.ts": "db7dd157dc4b78c14a723c2622f34729cca50ff92837150308955c783e34dd8b",
       "apps/patient-portal/src/content/medication-confirmation-copy.ts": "eeea959753c65c6c5efdec12daf9eb2a72070fce236c42deebbdb40138c8756c",
       "apps/patient-portal/src/content/reply-sources-copy.ts": "4c51318bbb6d181aa343bf8f496feedacb58032f5870fce18179d6fb2a824fda",
       "apps/patient-portal/src/app/(app)/profile/profile-copy.ts": "a8df7495058e93e633c6adb8f75bc7958c7226dbe72820d7734f70ba1a0e2bcc",
       "apps/patient-portal/src/components/features/nora-conversations.tsx": "017df3a9f82e7ff9eaf1910f08129969133aba6e8cd7e0f03a85558f14a9d3c9",
       "packages/shared/src/utils/care-conversations.ts": "283f87a82d5ba91f6e0430b1a9a37e25f874197105661317a8089f798b6010b5",
       "backend/src/app/services/notification_centre_presentation.py": "41387d20c93bc080df0e7bcfd048e9818c74782678c9533778d917c3ed3f89bd",
-      "backend/src/app/services/symptom_report_presenter.py": "4cad3069d39cb12c334daa698b27b18bcc489fb0241b3934a7e7a98b123b8711",
+      "backend/src/app/services/symptom_report_presenter.py": "c0149f9785228692c6eee50409ba7eeeb6ad81c70465f4962e60f5d8f6826215",
       "backend/src/app/services/appointment_calendar.py": "321826d7839e1e15f867e02cebfc8555c71a95cf9ff030825f5ea4d7ed7bb569",
       "backend/src/app/services/email_service.py": "8ff3f52ed394057bfb4e9121b2fb65523939ec5cc5a18de97b0770a049b328bb"
     }
@@ -45,6 +45,11 @@
       "scope": "UX-007: all 37 changed/new symptom-context interface pairs (34 distinct), plus six explicitly reviewed out-of-inventory contexts; three wording corrections",
       "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review",
       "evidence": "ux-007-spanish-review-2026-10-30.md"
+    },
+    {
+      "date": "2026-12-07",
+      "scope": "guided symptom intake: twelve new symptom-intake-copy.ts pairs plus the out-of-inventory INTAKE_CANDIDATE_STALE error string; no corrections",
+      "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
     }
   ]
 }

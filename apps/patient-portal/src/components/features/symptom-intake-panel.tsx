@@ -7,11 +7,12 @@ import { formatTimezoneLabel } from "@/content/timezone-label";
 import { useSymptomIntake } from "@/hooks/use-symptom-intake";
 import type { PrivateReplyHandler } from "@/hooks/use-patient-chat-session";
 import { IntakeAnswerForm } from "@/components/features/intake-answer-form";
+import { IntakeGuidedStep, guidedStep } from "@/components/features/intake-guided-step";
 import { ChatBubble } from "@/components/features/chat-bubble";
 import { buildRecordsDocumentHref } from "@/components/features/chat-results-card";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icons";
-import type { Locale } from "@/types";
+import type { IntakeBatchItem, Locale } from "@/types";
 
 export type IntakeComposerState = { active: boolean; busy: boolean; revision: string; locale?: Locale; accepting?: boolean };
 type Props = {
@@ -83,11 +84,30 @@ export function SymptomIntakePanel({ locale: appLocale, sessionId = "default",
     const active = Boolean(draft && ["collecting", "ready_for_confirmation"].includes(draft.status));
     const question = editing ? draft?.questions?.find((q) => q.id === editing) : draft?.current_question;
     const disabled = intake.busy || intake.pending || !draft?.library_available;
+    // A server without grouped answers, or a stale medication choice, is detected from the error code.
+    const [batchIssue, setBatchIssue] = useState<{ intakeId: string; code: string } | null>(null);
+    const [seenError, setSeenError] = useState(intake.error);
+    if (intake.error !== seenError) {
+        setSeenError(intake.error);
+        if (draft && (intake.error === "NOT_FOUND" || intake.error === "INTAKE_CANDIDATE_STALE")) setBatchIssue({ intakeId: draft.intake_id, code: intake.error });
+    }
+    const batchFallback = batchIssue?.code === "NOT_FOUND" && batchIssue.intakeId === draft?.intake_id;
+    const staleNotice = batchIssue?.code === "INTAKE_CANDIDATE_STALE" && batchIssue.intakeId === draft?.intake_id;
+    const reloadLatest = useRef(intake.reload);
+    useLayoutEffect(() => { reloadLatest.current = intake.reload; });
+    useEffect(() => { if (intake.error === "INTAKE_CANDIDATE_STALE") void reloadLatest.current(); }, [intake.error]);
+    // Hands-free voice keeps one spoken question at a time.
+    const step = draft && active && !handsFree && !editing && !batchFallback && !draft.preview ? guidedStep(draft) : null;
     const consentKey = `${draft?.intake_id}:${draft?.revision}:${draft?.preview_hash}:${locale}`;
     const button = "ma-press min-h-11 rounded-full border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 hover:border-brand/40 hover:text-brand-ink disabled:opacity-50";
     const suggestion = question && draft?.suggestions?.[question.id];
     const prompt = draft?.preview && !editing ? `${copy.summary}. ${draft.preview.summary}. ${copy.reviewFirst}`
         : question ? `${question.wording[locale]} ${suggestion !== undefined ? `${copy.suggestion}: ${suggestion}. ${copy.useSuggestion}. ` : ""}${copy.answerPrompt}` : copy.reviewFirst;
+
+    function saveStep(items: IntakeBatchItem[]) {
+        setBatchIssue(null); setConsent(null); setHint(false);
+        intake.mutate("answer-batch", { mutation_id: crypto.randomUUID(), locale, items });
+    }
 
     function save(state: "answered" | "unknown" | "declined", value: unknown, wording = "", input_mode: "form" | "typed" | "voice" = "form") {
         if (!question) return;
@@ -138,7 +158,7 @@ export function SymptomIntakePanel({ locale: appLocale, sessionId = "default",
         }
     }, [active, handsFree, disabled, draft?.intake_id, draft?.revision, draft?.preview_hash, question?.id, locale, prompt]);
 
-    const questionKey = active ? `${draft?.intake_id}:${question?.id}:${draft?.preview_hash ?? ""}` : "";
+    const questionKey = active && step === null ? `${draft?.intake_id}:${question?.id}:${draft?.preview_hash ?? ""}` : "";
     const previousKey = useRef("");
     useEffect(() => {
         if (questionKey && questionKey !== previousKey.current) focusComposer.current?.();
@@ -150,7 +170,7 @@ export function SymptomIntakePanel({ locale: appLocale, sessionId = "default",
         : draft?.status === "interrupted_safety" ? copy.interrupted : copy.title;
     return <section className="flex min-w-0 max-w-full flex-col items-start gap-2.5 break-words" aria-label={title} lang={locale}>
         {intake.busy && (draft || starting || reloading) && <p role="status" className="text-sm text-muted">{copy.loading}</p>}
-        {intake.error && <div role="alert"><p>{intakeErrorCopy(String(intake.error), locale)}</p><button className={button} disabled={intake.busy} onClick={() => { setReloading(true); void intake.reload(); }}>{copy.reload}</button></div>}
+        {intake.error && !batchFallback && intake.error !== "INTAKE_CANDIDATE_STALE" && <div role="alert"><p>{intakeErrorCopy(String(intake.error), locale)}</p><button className={button} disabled={intake.busy} onClick={() => { setReloading(true); void intake.reload(); }}>{copy.reload}</button></div>}
         {intake.pending && <button className={button} disabled={intake.busy} onClick={intake.retry}>{copy.retry}</button>}
         {draft && <>
             <div className="flex flex-wrap items-center gap-2">
@@ -164,7 +184,9 @@ export function SymptomIntakePanel({ locale: appLocale, sessionId = "default",
             {draft.safety && <div role="alert" className="rounded-xl bg-danger-tint p-3 text-danger-ink"><p>{draft.safety.response_text}</p>
                 {draft.persistence_status === "uncertain" && <p>{copy.pending}</p>}</div>}
             {active && !draft.library_available && <p role="status">{copy.unavailable}</p>}
-            {active && question && <div className="flex min-w-0 max-w-full flex-col items-start gap-2.5" aria-live="polite">
+            {staleNotice && <p role="status" className="rounded-xl bg-note-tint p-3 text-note-ink">{intakeErrorCopy("INTAKE_CANDIDATE_STALE", locale)}</p>}
+            {step !== null && <IntakeGuidedStep key={`${draft.intake_id}:${step}`} draft={draft} step={step} locale={locale} disabled={disabled} onSubmit={saveStep} />}
+            {active && question && step === null && <div className="flex min-w-0 max-w-full flex-col items-start gap-2.5" aria-live="polite">
                 {registerReply ? <>
                     <ChatBubble role="assistant" timestamp="" content={question.wording[locale]} locale={locale} language={locale}
                         onPlayAudio={onReadAloud ? () => onReadAloud(prompt, locale) : undefined} />
@@ -193,6 +215,7 @@ export function SymptomIntakePanel({ locale: appLocale, sessionId = "default",
                 <dl className="space-y-3">{Object.entries(draft.answers).map(([id, answer]) => <div key={id}>
                     <dt className="text-sm font-medium">{draft.questions?.find((q) => q.id === id)?.wording[locale] ?? copy.value}</dt>
                     <dd className="text-sm" lang={answer.locale}>{answer.state === "answered" ? intakeValueCopy(answer.value, locale) : copy.states[answer.state]}</dd>
+                    {answer.provenance && copy.provenance[answer.provenance] && <dd className="text-xs text-muted">{copy.provenance[answer.provenance]}</dd>}
                     <button className={button} disabled={disabled} onClick={() => { setEditing(id); setConsent(null); }}>{copy.edit}</button>
                 </div>)}</dl></details>}
             {active && !draft.preview && <div className="flex flex-wrap gap-2">

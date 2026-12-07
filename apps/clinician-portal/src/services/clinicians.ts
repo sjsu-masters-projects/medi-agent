@@ -2032,6 +2032,8 @@ export interface SymptomReportAnswer {
     display: string;
     wording: string | null;
     captured_at: string | null;
+    provenance?: "patient_typed" | "patient_spoken" | "patient_message_confirmed" | "record_confirmed" | null;
+    patient_added?: boolean;
 }
 
 export interface TeamReview {
