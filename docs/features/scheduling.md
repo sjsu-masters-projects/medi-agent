@@ -10,10 +10,14 @@ across all their clinics. Both locales (`en-US`, `es-MX`); synthetic data only.
   Appointments tab opens a "New offer" side panel: patient (clinic read-only), 2 to 4
   date/time choices, duration (5 to 480 minutes), type, location, reason. The patient's
   saved timezone is used, and the clinician's busy times that day, at every clinic, are
-  listed beside the inputs.
+  listed beside the inputs. When the patient reads another language than the reason is
+  written in, the panel shows "What the patient will receive" with an English
+  back-translation, and the clinician confirms it before the offer can be sent.
 - **Patient:** Visits shows the offer: pick one time (confirmed; the others are
   withdrawn), decline, or ask for different times, each with an optional note. A
-  confirmed visit can be cancelled the same way.
+  confirmed visit can be cancelled the same way. The clinician's reason shows in the
+  patient's language, labelled "Traducido del inglés · Ver original"; an older offer with
+  no confirmed translation shows as written, labelled with its language.
 - **Clinician follow-up:** history shows slot statuses and patient notes as written.
   "Offer new times" starts a fresh offer after a decline, change request or expiry (old
   rows stay). A booked visit can be edited (details), cancelled with a reason, or marked

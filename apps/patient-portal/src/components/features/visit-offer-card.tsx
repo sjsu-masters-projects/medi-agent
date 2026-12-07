@@ -5,6 +5,7 @@ import { Button } from "@/components/ui";
 import { formatVisitTime, type VisitsCopy } from "@/content/visits-copy";
 import type { AppointmentResponseAction } from "@/services/appointments";
 import type { Appointment, Locale } from "@/types";
+import { VisitReason } from "./visit-reason";
 
 interface OfferProps {
   slots: Appointment[];
@@ -57,7 +58,9 @@ export function VisitOfferCard({
         </p>
       ) : null}
       {first.reason ? (
-        <p className="break-words text-sm text-ink-2">{first.reason}</p>
+        <div className="break-words text-sm text-ink-2">
+          <VisitReason visit={first} locale={locale} copy={copy} />
+        </div>
       ) : null}
       {first.location ? (
         <p className="break-words text-sm text-ink-2">{first.location}</p>

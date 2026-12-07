@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
+from app.models.care_conversation import ConfirmedTranslation
 from app.models.clinic_membership import ClinicTag
 from app.models.enums import AppointmentResponseAction, AppointmentStatus, AppointmentType
 
@@ -27,6 +28,8 @@ class AppointmentProposal(BaseModel):
     appointment_type: AppointmentType = AppointmentType.FOLLOW_UP
     location: str | None = None
     reason: str | None = None
+    # The patient-language wording of ``reason`` the clinician previewed and confirmed.
+    confirmed_reason_translation: ConfirmedTranslation | None = None
 
     @field_validator("slots")
     @classmethod
@@ -34,6 +37,13 @@ class AppointmentProposal(BaseModel):
         if len(set(slots)) != len(slots):
             raise ValueError("Offer distinct appointment times")
         return sorted(slots)
+
+
+class AppointmentOfferPreview(BaseModel):
+    """Ask what the patient will read for an offer note, before the offer is sent."""
+
+    care_team_id: UUID
+    reason: str = Field(min_length=1, max_length=1000)
 
 
 class AppointmentUpdate(BaseModel):
@@ -85,6 +95,11 @@ class AppointmentRead(ClinicTag):
     appointment_type: AppointmentType
     location: str | None = None
     reason: str | None = None
+    # Patient reads only: the confirmed wording of ``reason`` in their language, if there is one.
+    reason_translation: str | None = None
+    reason_translation_locale: str | None = None
+    reason_translation_model_id: str | None = None
+    reason_locale: str | None = None
     notes: str | None = None
     status: AppointmentStatus = AppointmentStatus.SCHEDULED
     patient_note: str | None = None

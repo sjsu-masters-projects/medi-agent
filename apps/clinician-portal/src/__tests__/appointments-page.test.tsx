@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   profile: vi.fn(),
   busy: vi.fn(),
   propose: vi.fn(),
+  preview: vi.fn(),
   patientRows: vi.fn(),
   allRows: vi.fn(),
   update: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock("@/services/appointments", () => ({
   fetchSchedulingProfile: mocks.profile,
   fetchBusyTimes: mocks.busy,
   proposeAppointmentOffer: mocks.propose,
+  previewOfferNote: mocks.preview,
   fetchPatientAppointments: mocks.patientRows,
   fetchSchedulingAppointments: mocks.allRows,
   updateVisitDetails: mocks.update,
@@ -280,6 +282,70 @@ describe("My schedule", () => {
       const busy = await within(panel).findByLabelText("Your booked times on 2026-10-20");
       expect(busy).toHaveTextContent("9:00–9:30 AM");
       expect(busy).not.toHaveTextContent("Only Clinic");
+    });
+
+    async function fillOfferWithNote(panel: HTMLElement) {
+      await choosePatient(panel);
+      fireEvent.change(within(panel).getByLabelText("Option 1 (Pacific Time)"), { target: { value: "2026-10-20T09:00" } });
+      fireEvent.change(within(panel).getByLabelText("Option 2 (Pacific Time)"), { target: { value: "2026-10-21T14:00" } });
+      fireEvent.change(within(panel).getByLabelText("Reason (optional)"), { target: { value: "Repeat the CK in 2 weeks." } });
+    }
+    const spanishPreview = {
+      needed: true,
+      target_locale: "es-MX",
+      translation: "Repite la CK en 2 semanas.",
+      back_translation: "Repeat the CK in 2 weeks.",
+      guard_passed: true,
+      guard_failure_code: null,
+      model_id: "synthetic-model",
+    };
+
+    it("holds an offer note until the clinician previews and confirms the patient's wording", async () => {
+      mocks.preview.mockResolvedValue(spanishPreview);
+      const panel = await openPanel();
+      await fillOfferWithNote(panel);
+      const send = within(panel).getByRole("button", { name: "Send offer" });
+      expect(send).toBeDisabled();
+      expect(within(panel).getByText("Preview what the patient will receive before sending.")).toBeInTheDocument();
+      fireEvent.click(within(panel).getByRole("button", { name: "Preview" }));
+      expect(await within(panel).findByText("Repite la CK en 2 semanas.")).toBeInTheDocument();
+      expect(within(panel).getByText("Repeat the CK in 2 weeks.", { selector: "p[lang='en-US']" })).toBeInTheDocument();
+      expect(mocks.preview).toHaveBeenCalledWith("clinician-token", "team1", "Repeat the CK in 2 weeks.");
+      expect(send).toBeDisabled();
+      fireEvent.click(within(panel).getByRole("checkbox"));
+      expect(send).toBeEnabled();
+      fireEvent.submit(within(panel).getByRole("form", { name: "Appointment offer" }));
+      await screen.findByText(/Appointment offer sent/);
+      expect(mocks.propose).toHaveBeenCalledWith(
+        "clinician-token",
+        expect.objectContaining({
+          reason: "Repeat the CK in 2 weeks.",
+          confirmed_reason_translation: { text: "Repite la CK en 2 semanas.", locale: "es-MX", model_id: "synthetic-model" },
+        }),
+      );
+    });
+
+    it("sends an English patient's note as written, with no confirmation", async () => {
+      mocks.preview.mockResolvedValue({ needed: false, target_locale: "en-US", translation: null, back_translation: null, guard_passed: null, guard_failure_code: null, model_id: null });
+      const panel = await openPanel();
+      await fillOfferWithNote(panel);
+      fireEvent.click(within(panel).getByRole("button", { name: "Preview" }));
+      expect(await within(panel).findByText(/sent as written/)).toBeInTheDocument();
+      fireEvent.submit(within(panel).getByRole("form", { name: "Appointment offer" }));
+      await screen.findByText(/Appointment offer sent/);
+      expect(mocks.propose.mock.calls[0][1].confirmed_reason_translation).toBeUndefined();
+    });
+
+    it("never offers a translation that failed its guard", async () => {
+      mocks.preview.mockResolvedValue({ ...spanishPreview, translation: "Repite la CK en 3 semanas.", back_translation: null, guard_passed: false, guard_failure_code: "number_changed" });
+      const panel = await openPanel();
+      await fillOfferWithNote(panel);
+      fireEvent.click(within(panel).getByRole("button", { name: "Preview" }));
+      expect(await within(panel).findByText(/will not be used/)).toBeInTheDocument();
+      expect(within(panel).queryByRole("checkbox")).not.toBeInTheDocument();
+      fireEvent.submit(within(panel).getByRole("form", { name: "Appointment offer" }));
+      await screen.findByText(/Appointment offer sent/);
+      expect(mocks.propose.mock.calls[0][1].confirmed_reason_translation).toBeUndefined();
     });
 
     it("sends the offer from the sticky footer and refreshes the schedule", async () => {

@@ -19,10 +19,12 @@ from app.models import (
 from app.models.appointment import (
     AppointmentCalendarExport,
     AppointmentCancel,
+    AppointmentOfferPreview,
     BusyInterval,
     ScheduleRead,
 )
 from app.models.auth import CurrentUser
+from app.models.care_conversation import ConversationPreviewResult
 from app.services.appointment_calendar import CalendarLocale
 from app.services.appointment_schedule_service import AppointmentScheduleService
 from app.services.appointment_service import AppointmentService
@@ -116,6 +118,20 @@ async def propose_appointments(
 ) -> Any:
     return await AppointmentService(db).propose_for_user(
         user_id=current_user.id, role=current_user.role, data=data.model_dump(mode="json")
+    )
+
+
+@router.post("/propose/preview", response_model=ConversationPreviewResult)
+async def preview_offer_note(
+    data: AppointmentOfferPreview,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Client = Depends(get_db),
+) -> Any:
+    return await AppointmentService(db).preview_offer_note(
+        user_id=current_user.id,
+        role=current_user.role,
+        care_team_id=data.care_team_id,
+        reason=data.reason,
     )
 
 

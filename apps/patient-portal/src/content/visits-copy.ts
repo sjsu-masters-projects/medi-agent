@@ -64,6 +64,8 @@ const english = {
   with: "With",
   atClinic: (clinic: string) => `at ${clinic}`,
   note: "Your note:",
+  writtenInEnglish: "Written in English by your care team",
+  writtenInSpanish: "Written in Spanish by your care team",
   cancelledByCare: "Your care team cancelled this visit.",
   cancelReasonLabel: "Reason:",
   cancelReasons: {
@@ -167,6 +169,8 @@ const spanish: VisitsCopy = {
   with: "Con",
   atClinic: (clinic: string) => `en ${clinic}`,
   note: "Tu nota:",
+  writtenInEnglish: "Escrito en inglés por tu equipo de atención",
+  writtenInSpanish: "Escrito en español por tu equipo de atención",
   // LOC-001 project-scope interface review recorded October 22.
   cancelledByCare: "Tu equipo de atención canceló esta cita.",
   cancelReasonLabel: "Motivo:",

@@ -88,4 +88,12 @@ describe("appointments service", () => {
       { token: "token" },
     );
   });
+
+  it("maps the confirmed note translation", async () => {
+    vi.mocked(api.get).mockResolvedValueOnce([
+      { ...apiRecord, reason_translation: "Revisión", reason_translation_locale: "es-MX", reason_translation_model_id: "m", reason_locale: "en-US" },
+    ]);
+    const [visit] = await fetchVisits("token");
+    expect(visit).toMatchObject({ reasonTranslation: "Revisión", reasonTranslationLocale: "es-MX", reasonTranslationModelId: "m", reasonLocale: "en-US" });
+  });
 });

@@ -19,8 +19,10 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.models.appointment import AppointmentCalendarExport, AppointmentRead
+from app.models.care_conversation import ConfirmedTranslation
 from app.models.enums import AppointmentResponseAction, AppointmentStatus
 from app.services.appointment_calendar import CalendarLocale, render_appointment_calendar
+from app.services.appointment_offer_translation import AppointmentOfferTranslation
 from app.services.clinic_membership_service import ClinicMembershipService
 
 logger = logging.getLogger(__name__)
@@ -167,7 +169,9 @@ class AppointmentService:
                 .eq("patient_id", str(user_id))
                 .order("scheduled_at")
             )
-            return [_flatten_clinic(row) for row in (result.data or []) if isinstance(row, dict)]
+            visits = [_flatten_clinic(row) for row in (result.data or []) if isinstance(row, dict)]
+            await AppointmentOfferTranslation(self.db).attach_for_patient(visits, str(user_id))
+            return visits
 
         if role == "clinician":
             scope = await ClinicMembershipService(self).link_scope(user_id, clinic_id)
@@ -283,22 +287,60 @@ class AppointmentService:
         slots = [datetime.fromisoformat(value) for value in data["slots"]]
         if any(slot <= datetime.now(UTC) for slot in slots):
             raise _booking_error("past")
-        result = await self._appointment_rpc(
-            "propose_appointment_slots",
-            {
-                "p_actor_id": str(user_id),
-                "p_care_team_id": str(data["care_team_id"]),
-                "p_slots": data["slots"],
-                "p_duration_minutes": data.get("duration_minutes", 30),
-                "p_appointment_type": data.get("appointment_type", "follow_up"),
-                "p_location": data.get("location"),
-                "p_reason": data.get("reason"),
-            },
-        )
+        params = {
+            "p_actor_id": str(user_id),
+            "p_care_team_id": str(data["care_team_id"]),
+            "p_slots": data["slots"],
+            "p_duration_minutes": data.get("duration_minutes", 30),
+            "p_appointment_type": data.get("appointment_type", "follow_up"),
+            "p_location": data.get("location"),
+            "p_reason": data.get("reason"),
+        }
+        function = "propose_appointment_slots"
+        confirmed = data.get("confirmed_reason_translation")
+        reason = str(data.get("reason") or "").strip()
+        if confirmed and not reason:
+            raise ValidationError("A confirmed translation needs a note to translate")
+        if confirmed:
+            # Re-run the guards on the exact wording; the browser is never trusted to have.
+            translation = ConfirmedTranslation.model_validate(confirmed)
+            source_locale = await AppointmentOfferTranslation(self.db).validate_confirmed(
+                str(care_team["patient_id"]), reason, translation
+            )
+            function = "propose_appointment_slots_translated"
+            params.update(
+                {
+                    "p_translation": translation.text,
+                    "p_source_locale": source_locale,
+                    "p_target_locale": translation.locale.value,
+                    "p_model_id": translation.model_id,
+                }
+            )
+        result = await self._appointment_rpc(function, params)
         rows = result.get("appointments")
         if not isinstance(rows, list) or not rows:
             raise ExternalServiceError("Supabase", "Appointment offer could not be saved")
         return [self._tag_clinic(row, care_team) for row in rows if isinstance(row, dict)]
+
+    async def preview_offer_note(
+        self, *, user_id: UUID, role: str, care_team_id: UUID, reason: str
+    ) -> dict[str, Any]:
+        """What the patient will read for an offer note, with its back-translation."""
+        if role != "clinician":
+            raise AuthorizationError(
+                "Only clinicians can offer appointment times",
+                reason_code=reasons.ROLE_LACKS_CLINICAL_SCOPE,
+            )
+        care_team = await self._get_care_team(str(care_team_id))
+        if str(care_team.get("clinician_id")) != str(user_id):
+            raise AuthorizationError(
+                "Clinicians can only propose for assigned patients",
+                reason_code=reasons.NO_CARE_TEAM_ASSIGNMENT,
+                clinic_id=_clinic_ref(care_team),
+            )
+        return await AppointmentOfferTranslation(self.db).preview(
+            str(care_team["patient_id"]), reason
+        )
 
     async def _schedule_conflicts(
         self, clinician_id: str, slots: list[datetime], duration_minutes: int
@@ -449,6 +491,13 @@ class AppointmentService:
                 "Offer new times to change when a booked visit takes place",
                 code="APPOINTMENT_TIME_CHANGE_VIA_OFFER",
             )
+        group = existing.get("proposal_group_id")
+        if group and "reason" in payload and payload["reason"] != existing.get("reason"):
+            # The stored patient-language wording describes the old note; stop showing it.
+            try:
+                await AppointmentOfferTranslation(self.db).forget(str(group))
+            except Exception:
+                raise ExternalServiceError("Supabase", "Appointment operation failed") from None
         result = await self._appointment_rpc(
             "edit_appointment_details",
             {

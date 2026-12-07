@@ -3,7 +3,7 @@
  */
 
 import { api } from "@/services/api";
-import type { Appointment, AppointmentStatus } from "@/types";
+import type { Appointment, AppointmentStatus, Locale } from "@/types";
 
 export type AppointmentResponseAction =
   | "accept"
@@ -23,6 +23,10 @@ interface AppointmentApiRecord {
   appointment_type: Appointment["appointmentType"];
   location?: string | null;
   reason?: string | null;
+  reason_translation?: string | null;
+  reason_translation_locale?: Locale | null;
+  reason_translation_model_id?: string | null;
+  reason_locale?: Locale | null;
   notes?: string | null;
   status: AppointmentStatus;
   patient_note?: string | null;
@@ -49,6 +53,10 @@ function mapAppointment(record: AppointmentApiRecord): Appointment {
     appointmentType: record.appointment_type,
     location: record.location ?? undefined,
     reason: record.reason ?? undefined,
+    reasonTranslation: record.reason_translation ?? undefined,
+    reasonTranslationLocale: record.reason_translation_locale ?? undefined,
+    reasonTranslationModelId: record.reason_translation_model_id ?? undefined,
+    reasonLocale: record.reason_locale ?? undefined,
     notes: record.notes ?? undefined,
     status: record.status,
     patientNote: record.patient_note ?? undefined,

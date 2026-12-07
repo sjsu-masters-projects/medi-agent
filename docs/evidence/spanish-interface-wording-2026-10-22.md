@@ -203,3 +203,19 @@ branch of `intakeErrorCopy`, was reviewed in the same pass. No corrections were 
 
 The receipt was renewed after this comparison under the existing requester-accepted
 project review method. It is not professional translation or clinical validation.
+
+## Addendum: visit offer notes (December 7)
+
+Two new paired rows in `apps/patient-portal/src/content/visits-copy.ts` label a care-team
+note that has no confirmed translation. They were compared for meaning, tú register and who
+wrote the text. The "Traducido del inglés", "Ver original" and "Acerca de esta traducción"
+wording on a translated note reuses existing, already reviewed care-conversation pairs. No
+corrections were needed.
+
+| Source/key | Review | Accepted Spanish |
+| --- | --- | --- |
+| `writtenInEnglish` | Accurate; same wording as the existing Today label | Escrito en inglés por tu equipo de atención |
+| `writtenInSpanish` | Accurate; same wording as the existing Today label | Escrito en español por tu equipo de atención |
+
+The receipt was renewed after this comparison under the existing requester-accepted
+project review method. It is not professional translation or clinical validation.
