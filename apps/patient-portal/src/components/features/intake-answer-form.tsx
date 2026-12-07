@@ -40,7 +40,7 @@ export function IntakeAnswerForm({ question, locale, answer, disabled, save }: {
                 <option value="">{copy.value}</option><option value="true">{copy.yes}</option><option value="false">{copy.no}</option></select>}
             {question.answer_type === "product" && <><select id={id} className={input} required value={product.concern ?? ""}
                 onChange={(e) => setProduct(e.target.value === "false" ? { concern: "false" } : { ...product, concern: e.target.value })}>
-                <option value="">{copy.productConcern}</option><option value="true">{copy.yes}</option><option value="false">{copy.no}</option></select>
+                <option value="" disabled hidden>{copy.chooseOption}</option><option value="true">{copy.yes}</option><option value="false">{copy.no}</option></select>
                 {product.concern === "true" && Object.entries(fields).map(([key, label]) => <label key={key} className="block text-sm">{label}
                     <input className={input} required={key === "name"} maxLength={300} value={product[key] ?? ""}
                         onChange={(e) => setProduct({ ...product, [key]: e.target.value })} /></label>)}</>}

@@ -112,7 +112,12 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
     server rechecks it against the source message, otherwise it is `patient_typed`) or
     `record_confirmed` (a tapped active medicine, with the medicine ids and whether she added
     text). Clinicians see it as one muted line per answer; older answers have none and show
-    no line.
+    no line. A product answered by tapping a listed medicine is worded "Medicine from your
+    list, confirmed by you" in the preview and summary (the clinician report says "from
+    patient's list, confirmed by patient"), and the "unverified, not added" note is left
+    out when that is the only product; a typed product keeps the unverified wording. The
+    preview shows the record context's frequency in the draft language (reviewed wording,
+    else a recognised phrase, else the record text); the saved context is not changed.
 
 ## Why it was built this way
 

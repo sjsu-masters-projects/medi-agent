@@ -141,6 +141,21 @@ it("recovers a completed save without offering another pending confirmation", as
     expect(mutate).toHaveBeenCalledTimes(1);
 });
 
+it("hides the unverified-products note for a list-only product and shows the localized frequency", async () => {
+    const ready = (listOnly: boolean) => ({ ...draft, status: "ready_for_confirmation" as const, current_question: null, can_review: true, can_confirm: true,
+        preview_hash: "a".repeat(64), preview: { schema_version: "symptom-report/1", answers: {}, summary: "Synthetic testimony", products_from_list_only: listOnly,
+            context: { purpose: "patient_symptom_preview", version: "symptom-context/1", excerpts: [], facts: [],
+                medications: [{ name: "Atorvastatin", dose: "40 mg", frequency: "Once daily at bedtime", display_frequency: "Una vez al día al acostarte" }] }, source_message_id: "source-turn", session_id: "default" } });
+    active.mockResolvedValue(ready(true));
+    const { unmount } = render(panel());
+    expect(await screen.findByText("Atorvastatin · 40 mg · Una vez al día al acostarte")).toBeInTheDocument();
+    expect(screen.queryByText(/not added to your medication list/)).not.toBeInTheDocument();
+    unmount();
+    active.mockResolvedValue(ready(false));
+    render(panel());
+    expect(await screen.findByText(/not added to your medication list/)).toBeInTheDocument();
+});
+
 it("focuses the labelled unanswered control and keeps a rating blank", async () => {
     render(panel()); const control = await screen.findByLabelText("Choose your severity");
     expect(control).toHaveFocus(); expect(control).toHaveValue("");
