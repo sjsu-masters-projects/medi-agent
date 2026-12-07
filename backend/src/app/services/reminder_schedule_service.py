@@ -399,13 +399,13 @@ class ReminderScheduleService:
         schedule_map = await self.get_schedule_map_for_patient(patient_id)
         provider_by_team = await self._get_provider_name_map(patient_id)
         medications, obligations = await self._get_active_targets(patient_id)
-        kinds = await self._get_schedule_kinds([*medications, *obligations])
+        kinds = await self.get_schedule_kinds([*medications, *obligations])
 
         targets: list[dict[str, Any]] = []
         for medication in medications:
             schedule = schedule_map.get(("medication", str(medication["id"])))
             guidance = guidance_for(
-                str(medication.get("frequency") or ""), self._kind_of(medication, kinds)
+                str(medication.get("frequency") or ""), self.kind_of(medication, kinds)
             )
             targets.append(
                 {
@@ -423,7 +423,7 @@ class ReminderScheduleService:
         for obligation in obligations:
             schedule = schedule_map.get(("obligation", str(obligation["id"])))
             guidance = guidance_for(
-                str(obligation.get("frequency") or ""), self._kind_of(obligation, kinds)
+                str(obligation.get("frequency") or ""), self.kind_of(obligation, kinds)
             )
             targets.append(
                 {
@@ -459,7 +459,7 @@ class ReminderScheduleService:
         if not times_of_day:
             raise ValidationError("Add at least one reminder time")
         days_of_week = normalize_days_of_week(list(payload.get("days_of_week") or DAY_ORDER))
-        kind = self._kind_of(target, await self._get_schedule_kinds([target]))
+        kind = self.kind_of(target, await self.get_schedule_kinds([target]))
         guidance = guidance_for(str(target.get("frequency") or ""), kind)
         if payload.get("is_enabled", True):
             if not guidance["supports_automatic_reminders"]:
@@ -625,7 +625,7 @@ class ReminderScheduleService:
         )
         return list(meds_response.data or []), list(obligations_response.data or [])
 
-    async def _get_schedule_kinds(self, targets: list[dict[str, Any]]) -> dict[str, ScheduleKind]:
+    async def get_schedule_kinds(self, targets: list[dict[str, Any]]) -> dict[str, ScheduleKind]:
         """The stored kind of each target's linked plan item, in one query."""
         item_ids = sorted(
             {str(t["care_plan_item_id"]) for t in targets if t.get("care_plan_item_id")}
@@ -641,7 +641,7 @@ class ReminderScheduleService:
         return {str(row["id"]): schedule_kind(row.get("schedule")) for row in response.data or []}
 
     @staticmethod
-    def _kind_of(target: dict[str, Any], kinds: dict[str, ScheduleKind]) -> ScheduleKind:
+    def kind_of(target: dict[str, Any], kinds: dict[str, ScheduleKind]) -> ScheduleKind:
         return kinds.get(str(target.get("care_plan_item_id")), ScheduleKind.ROUTINE)
 
     async def _assert_target_belongs_to_patient(

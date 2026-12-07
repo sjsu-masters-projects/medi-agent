@@ -80,7 +80,9 @@ review, publish and follow up.
     `as_needed`, `ongoing`; absent is routine): generation proposes it and the clinician
     confirms it in the draft. As-needed items appear under Today's "As needed" with "Log a
     dose"; ongoing instructions appear under "Keep in mind" with nothing to check off.
-    Neither counts toward daily progress or takes reminders. The stored type decides,
+    Neither counts toward daily progress, adherence or the streak, or takes reminders; the
+    clinician patient view labels them instead of "Reminders not configured". The streak
+    counts fully completed days back from yesterday, plus today once complete. The stored type decides,
     never the frequency wording.
 14. `taken` and `completed` both count as responses; a future dose stays upcoming until its
     absolute time; empty allergies read "Not documented". The Today preview is read-only,

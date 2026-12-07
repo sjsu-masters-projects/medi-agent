@@ -723,6 +723,9 @@ export interface AdherenceDataPoint {
     expected: number;
 }
 
+/** How a care-plan item is followed; as-needed and ongoing items never get reminders. */
+export type ScheduleKind = "routine" | "as_needed" | "ongoing";
+
 export interface PatientDeepDive {
     /** The clinic of the clinician's link to this patient. */
     clinic_id?: string | null;
@@ -736,7 +739,7 @@ export interface PatientDeepDive {
     timezone?: string;
     risk_level: RiskLevel;
     adherence_score: number;
-    medications: Medication[];
+    medications: Array<Medication & { scheduleKind?: ScheduleKind }>;
     adherence_series: AdherenceDataPoint[];
     adherence_barriers?: Array<{
         target_type: string;
@@ -771,6 +774,7 @@ export interface PatientDeepDive {
         frequency: string;
         notes?: string;
         reminder_schedule?: ReminderSchedule | null;
+        schedule_kind?: ScheduleKind;
         is_active: boolean;
         created_at?: string;
     }>;
@@ -1013,7 +1017,9 @@ function normalizeReminderSchedule(raw: unknown): ReminderSchedule | null {
     };
 }
 
-function normalizeMedication(raw: Record<string, unknown>): Medication {
+function normalizeMedication(
+    raw: Record<string, unknown>,
+): Medication & { scheduleKind?: ScheduleKind } {
     return {
         id: String(raw.id ?? ""),
         patientId: String(raw.patientId ?? raw.patient_id ?? ""),
@@ -1041,6 +1047,7 @@ function normalizeMedication(raw: Record<string, unknown>): Medication {
                   : undefined,
         isActive: Boolean(raw.isActive ?? raw.is_active ?? true),
         reminderSchedule: normalizeReminderSchedule(raw.reminderSchedule ?? raw.reminder_schedule),
+        scheduleKind: raw.schedule_kind === "as_needed" || raw.schedule_kind === "ongoing" ? raw.schedule_kind : undefined,
         createdAt: String(raw.createdAt ?? raw.created_at ?? ""),
     };
 }

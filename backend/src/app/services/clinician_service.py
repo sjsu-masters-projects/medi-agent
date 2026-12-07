@@ -1116,7 +1116,7 @@ class ClinicianService:
             self.db.table("obligations")
             .select(
                 "id, obligation_type, description, frequency, notes, patient_wording, "
-                "is_active, created_at"
+                "is_active, created_at, care_plan_item_id"
             )
             .eq("patient_id", pid)
             .eq("is_active", True)
@@ -1141,6 +1141,15 @@ class ClinicianService:
             obligation["reminder_schedule"] = reminder_map.get(
                 ("obligation", str(obligation["id"]))
             )
+
+        # As-needed and ongoing items never get reminders; the portal says so instead of
+        # showing them as unconfigured.
+        reminders = ReminderScheduleService(self.db)
+        kinds = await reminders.get_schedule_kinds([*medications, *obligations])
+        for row in (*medications, *obligations):
+            row["schedule_kind"] = reminders.kind_of(row, kinds).value
+        for obligation in obligations:
+            obligation.pop("care_plan_item_id", None)
 
         obligation_completion_rate = await self._compute_obligation_completion_rate(
             patient_id, activities
