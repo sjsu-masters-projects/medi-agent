@@ -647,3 +647,39 @@ async def test_get_today_with_timezone(feed_service, mock_supabase_client):
     mock_table.eq.assert_any_call("patient_id", str(patient_id))
     assert mock_table.gte.call_count == 1
     assert mock_table.lt.call_count == 1
+
+
+# ── as_needed classification ──────────────────────────────────
+
+
+@pytest.mark.parametrize("locale", ["en-US", "es-MX"])
+def test_feed_marks_prn_medicine_as_needed_and_daily_not(feed_service, locale):
+    from app.services.feed_service import FeedSnapshot
+
+    prn_frequency = "Every 6 hours as needed" if locale == "en-US" else "según sea necesario"
+    meds = [
+        {
+            "id": str(uuid4()),
+            "name": "Acetaminophen",
+            "dosage": "500 mg",
+            "frequency": prn_frequency,
+        },
+        {"id": str(uuid4()), "name": "Metformin", "dosage": "500 mg", "frequency": "twice daily"},
+    ]
+    obligations = [
+        {"id": str(uuid4()), "description": "Stretch", "frequency": prn_frequency},
+        {"id": str(uuid4()), "description": "Walk", "frequency": "daily"},
+    ]
+    snapshot = FeedSnapshot(
+        target_date=date(2026, 10, 8),
+        timezone="UTC",
+        medications=meds,
+        obligations=obligations,
+        plan_items={},
+        locale=locale,
+    )
+    tasks = {t["target_id"]: t for t in feed_service.render_snapshot(snapshot)["tasks"]}
+    assert tasks[meds[0]["id"]]["as_needed"] is True
+    assert tasks[meds[1]["id"]]["as_needed"] is False
+    assert tasks[obligations[0]["id"]]["as_needed"] is True
+    assert tasks[obligations[1]["id"]]["as_needed"] is False

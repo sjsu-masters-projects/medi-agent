@@ -65,6 +65,8 @@ class FeedTask(BaseModel):
     status: Literal["pending", "completed", "skipped", "missed"]
     completed_at: str | None = None
     requires_schedule_configuration: bool = False
+    # Taken only when needed (PRN): never a daily task, so it can't be missed.
+    as_needed: bool = False
     provider: TaskProvider | None = None
     plan_owner: PlanOwner | None = None
     # Every owner of a combined entry (identical activities of several plans); plan_owner is

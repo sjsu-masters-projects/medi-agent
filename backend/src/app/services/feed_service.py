@@ -18,6 +18,7 @@ from app.services.patient_wording import patient_text
 from app.services.reminder_schedule_service import (
     ReminderScheduleService,
     infer_frequency_guidance,
+    is_as_needed,
     occurrence_datetimes_for_day,
     schedule_matches_frequency,
     validate_timezone_name,
@@ -164,6 +165,10 @@ class FeedService:
             target = targets.get((str(task["type"]), str(task["target_id"])))
             if target is not None:
                 task.update(patient_text(str(task["type"]), target, snapshot.locale))
+            # The source frequency decides; the localized wording is a second chance.
+            task["as_needed"] = is_as_needed(str((target or {}).get("frequency") or "")) or (
+                is_as_needed(str(task.get("frequency") or ""))
+            )
             members = group_of.get((str(task["type"]), str(task["target_id"])))
             owners = [
                 owner

@@ -69,11 +69,12 @@ export function TaskStatusPill({ status, task, copy, timeLabel }: { status: Task
     </span>;
 }
 
-export function TodayTaskContent({ task, copy, status, timeLabel, disabled, onComplete, onBarrier, hero = false, phase, eyebrow, showOwner = false }: {
+export function TodayTaskContent({ task, copy, status, timeLabel, disabled, onComplete, onBarrier, hero = false, phase, eyebrow, showOwner = false, lastLogged }: {
     task: FeedTask; copy: TodayCopy; status: TaskCardStatus; timeLabel: string;
     disabled: boolean; onComplete: () => void; onBarrier: () => void;
-    hero?: boolean; phase?: "saving" | "checked" | "leaving"; eyebrow?: string; showOwner?: boolean;
+    hero?: boolean; phase?: "saving" | "checked" | "leaving"; eyebrow?: string; showOwner?: boolean; lastLogged?: string;
 }) {
+    const asNeeded = Boolean(task.asNeeded);
     const medication = task.type === FeedTaskType.MEDICATION;
     const actionable = status === "active" || status === "missed";
     const category = activityType(task);
@@ -81,7 +82,7 @@ export function TodayTaskContent({ task, copy, status, timeLabel, disabled, onCo
     return <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
             {eyebrow ? <h2 className="font-mono text-xs uppercase tracking-[0.08em] text-muted">{eyebrow}</h2> : null}
-            <TaskStatusPill status={status} task={task} copy={copy} timeLabel={timeLabel} />
+            {asNeeded ? null : <TaskStatusPill status={status} task={task} copy={copy} timeLabel={timeLabel} />}
         </div>
         <div className="flex items-start gap-3.5">
             <TodayTaskIcon task={task} large />
@@ -110,7 +111,10 @@ export function TodayTaskContent({ task, copy, status, timeLabel, disabled, onCo
             </div>
             <Icon name="chevron" className="mt-0.5 h-4 w-4 shrink-0 self-center text-brand" />
         </div> : null}
-        {actionable ? <div className="space-y-2">
+        {asNeeded ? <div className="space-y-2">
+            <button type="button" disabled={disabled} onClick={onComplete} className="ma-press min-h-11 w-full rounded-[14px] bg-brand-tint px-4 py-2.5 text-[15px] font-semibold text-brand hover:bg-[#D3E8E1] disabled:opacity-60">{copy.logDose}</button>
+            {lastLogged ? <p className="text-center text-[13px] text-muted">{lastLogged}</p> : null}
+        </div> : actionable ? <div className="space-y-2">
             <button type="button" disabled={disabled} onClick={onComplete} className="ma-press flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-3 text-[17px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(20,116,101,.9)] hover:bg-brand-hover disabled:opacity-60">
                 <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-5 w-5 shrink-0 ${phase === "checked" || phase === "leaving" ? "ma-check-draw" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7" /></svg>
                 {medication ? copy.taken : copy.done}
@@ -146,6 +150,28 @@ export function TodayTaskRow({ task, copy, status, timeLabel, disabled, onDetail
             {task.requiresScheduleConfiguration && !task.scheduledTime
                 ? <Link href="/reminders" className="-my-1 inline-flex min-h-11 items-center text-[13px] font-medium leading-tight text-brand hover:underline">{copy.setTime}</Link>
                 : status !== "completed" ? <span className="font-mono text-[13px] text-ink-2">{timeLabel}</span> : null}
+        </div>
+    </li>;
+}
+
+/** One as-needed (PRN) medicine: same row layout as the schedule, one secondary action, no due status. */
+export function AsNeededRow({ task, copy, disabled, onDetails, onLog, lastLogged, showOwner = false }: {
+    task: FeedTask; copy: TodayCopy; disabled: boolean; onDetails: () => void; onLog: () => void; lastLogged?: string; showOwner?: boolean;
+}) {
+    const sub = task.frequency || task.description;
+    return <li className="flex items-center gap-3 px-[14px] py-3">
+        <button type="button" aria-label={`${copy.details}: ${task.name}`} onClick={onDetails} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl text-left">
+            <TodayTaskIcon task={task} />
+            <span className="min-w-0 flex-1">
+                <span lang={task.contentLocale} className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{task.name}</span>
+                <TaskOwnerLine task={task} locale={copy.locale} showOwner={showOwner} />
+                {sub ? <span className="mt-0.5 line-clamp-2 block break-words text-[13px] text-muted [overflow-wrap:anywhere]">{sub}</span> : null}
+                {task.provider?.name ? <span className="block text-[13px] text-muted">{copy.prescribedBy(task.provider.name)}</span> : null}
+                {lastLogged ? <span className="mt-0.5 block text-[13px] font-medium text-ink-2">{lastLogged}</span> : null}
+            </span>
+        </button>
+        <div className="flex max-w-[42%] shrink-0 flex-col items-end">
+            <button type="button" disabled={disabled} onClick={onLog} className="ma-press min-h-11 rounded-[11px] bg-brand-tint px-3 py-1.5 text-[13px] font-semibold text-brand hover:bg-[#D3E8E1] disabled:opacity-60">{copy.logDose}</button>
         </div>
     </li>;
 }

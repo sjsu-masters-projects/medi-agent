@@ -139,7 +139,7 @@ export function RecordRow({
             {[provider, date].filter(Boolean).map((part) => ` · ${part}`).join("")}
           </span>
           <RecordOrigin document={document} locale={locale} />
-          <RecordReviewStatus status={document.reviewStatus} locale={locale} />
+          <RecordReviewStatus status={document.reviewStatus} locale={locale} uploadedByRole={document.uploadedByRole} />
           {duplicate ? (
             <span className="mt-0.5 block text-[13px] text-muted">
               {statusLabel}

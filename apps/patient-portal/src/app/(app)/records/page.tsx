@@ -1146,7 +1146,7 @@ function RecordsWorkspace() {
               </p>
               {/* The original file name lives with the source below, not under the title. */}
               {selectedDocument ? <RecordOrigin document={selectedDocument} locale={locale} /> : null}
-              <RecordReviewStatus status={selectedDocument?.reviewStatus} locale={locale} />
+              <RecordReviewStatus status={selectedDocument?.reviewStatus} locale={locale} uploadedByRole={selectedDocument?.uploadedByRole} />
               {selectedDocument?.reviewStatus === "approved" ? <p className="text-sm leading-6 text-muted">{copy("Source approval does not approve this explanation or change your treatment.")}</p> : null}
             </div>
             <details className="group rounded-[22px] border border-line-strong bg-surface">

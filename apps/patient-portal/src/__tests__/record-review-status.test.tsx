@@ -36,4 +36,16 @@ describe("source review status", () => {
       expect(screen.getByText(spanish)).toBeVisible();
     },
   );
+
+  it("shows no review badge for a care-team upload, which is not reviewed as a source", () => {
+    const { container } = render(
+      <RecordReviewStatus status={undefined} locale="es-MX" uploadedByRole="clinician" />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("still says unavailable when a patient upload's status is missing", () => {
+    render(<RecordReviewStatus status={undefined} locale="en-US" uploadedByRole="patient" />);
+    expect(screen.getByText("Review status unavailable")).toBeVisible();
+  });
 });

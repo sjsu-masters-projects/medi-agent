@@ -544,6 +544,8 @@ export interface FeedTask {
     status: FeedTaskStatus;
     completedAt?: string;
     requiresScheduleConfiguration?: boolean;
+    /** Taken only when needed (PRN): shown apart from the daily tasks and never counted as missed. */
+    asNeeded?: boolean;
     provider?: FeedProvider;
     carePlanItemId?: string;
     carePlan?: FeedCarePlanProvenance;
