@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID, uuid4
 
-from app.services.fhir_import_service import FhirImportService
+import pytest
+
+from app.services.fhir_import_service import (
+    SOURCE_SYSTEM_MAX_LENGTH,
+    FhirImportService,
+    source_system_label,
+)
 
 PATIENT_ID = UUID("00000000-0000-0000-0000-000000000111")
 CLINICIAN_ID = UUID("00000000-0000-0000-0000-000000000222")
@@ -97,6 +103,52 @@ def test_supported_resources_become_pending_provenance_backed_facts() -> None:
     assert len(db.store["source_provenances"]) == 2
     assert all(row["artifact_type"] == "fhir_resource" for row in db.store["source_provenances"])
     assert len(db.store["clinical_fact_audit_events"]) == 2
+
+
+STANDALONE_ISSUER = (
+    "https://launch.smarthealthit.org/v/r4/sim/"
+    "WzMsIjEyMzQ1Njc4OTAiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDFd/fhir"
+)
+
+
+def test_standalone_sandbox_issuer_longer_than_the_source_system_limit_imports() -> None:
+    """F6: the standalone issuer (114 characters) used to fail with "at most 100 characters"."""
+    assert len(STANDALONE_ISSUER) > SOURCE_SYSTEM_MAX_LENGTH
+    db = Database()
+    service = FhirImportService(db)  # type: ignore[arg-type]
+
+    result = service.import_resources(
+        import_id=IMPORT_ID,
+        patient_id=PATIENT_ID,
+        actor_id=CLINICIAN_ID,
+        issuer=STANDALONE_ISSUER,
+        resources=[patient(), medication()],
+    )
+
+    assert result["candidate_facts_created"] == 2
+    systems = {row["source_system"] for row in db.store["source_provenances"]}
+    assert systems == {"https://launch.smarthealthit.org"}
+    # The full issuer is still part of each fact's external key.
+    assert all(
+        row["external_source_key"].startswith(STANDALONE_ISSUER + "/")
+        for row in db.store["clinical_facts"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("issuer", "expected"),
+    [
+        ("https://sandbox.example/fhir", "https://sandbox.example/fhir"),
+        ("https://sandbox.example/fhir/", "https://sandbox.example/fhir"),
+        (STANDALONE_ISSUER, "https://launch.smarthealthit.org"),
+        ("https://sandbox.example/" + "a" * 120, "https://sandbox.example"),
+        ("urn:" + "x" * 150, "urn:" + "x" * 96),
+    ],
+)
+def test_source_system_label_always_fits_the_column(issuer: str, expected: str) -> None:
+    label = source_system_label(issuer)
+    assert label == expected
+    assert 1 <= len(label) <= SOURCE_SYSTEM_MAX_LENGTH
 
 
 def test_duplicate_resource_does_not_create_duplicate_candidate_facts() -> None:

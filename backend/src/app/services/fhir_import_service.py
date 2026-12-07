@@ -7,6 +7,7 @@ import html
 import json
 import re
 from typing import Any, cast
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fhir.resources.R4B.allergyintolerance import AllergyIntolerance
@@ -34,6 +35,27 @@ from app.models.clinical_fact import (
 from app.services.clinical_fact_service import ClinicalFactService
 from app.services.fhir_identifiers import source_identifiers
 from app.services.fhir_import_limits import MAX_BUNDLE_DEPTH, MAX_IMPORT_BYTES, MAX_IMPORT_RESOURCES
+
+# ``clinical_source_provenance.source_system`` holds at most this many characters (model and
+# database CHECK agree). The full issuer stays in the import envelope.
+SOURCE_SYSTEM_MAX_LENGTH = 100
+
+
+def source_system_label(issuer: str) -> str:
+    """A stable label for an issuer that fits ``source_system``.
+
+    A short issuer is kept as it is. A longer one (the public SMART sandbox's standalone issuer
+    carries a launch code and is 114 characters) is reduced to its origin, ``scheme://host``,
+    which stays a valid system URL and names the same source for every launch. The complete
+    issuer remains in the stored envelope and in ``external_source_key``.
+    """
+    system = issuer.strip().rstrip("/")
+    if len(system) <= SOURCE_SYSTEM_MAX_LENGTH:
+        return system
+    parts = urlsplit(system)
+    origin = f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else system
+    return origin[:SOURCE_SYSTEM_MAX_LENGTH]
+
 
 SUPPORTED_RESOURCE_TYPES = frozenset(
     {
@@ -272,7 +294,7 @@ class FhirImportService:
                 external_source_version=str(version_id) if version_id else None,
                 provenance=SourceProvenanceCreate(
                     artifact_type=SourceArtifactType.FHIR_RESOURCE,
-                    source_system=issuer.rstrip("/"),
+                    source_system=source_system_label(issuer),
                     source_reference=f"fhir_import_resources/{resource_id}",
                     document_location={
                         "resource_type": resource_type,

@@ -22,7 +22,11 @@ reconcile them with the local chart and ask the patient to confirm medicines.
   upload review queue list the work. A bounded Timeline tab and a clinical-core FHIR
   download give context.
 - **SMART sandbox:** `/smart-import` launches the public SMART Health IT R4 sandbox (EHR
-  or standalone) and imports a bounded synthetic record as pending candidates.
+  or standalone) and imports a bounded synthetic record as pending candidates. A long
+  issuer (the standalone one carries a launch code and is 114 characters) is stored in
+  `source_system`, which holds 100, as its origin (`scheme://host`); the full issuer stays
+  in the import envelope and in each fact's external key. A failed model check on the
+  callback returns the clinician to the portal, not to raw API JSON.
 
 ## Rules it must keep
 
@@ -171,7 +175,8 @@ patient question.
 
 ## Still open
 
-- Standalone SMART: one recorded run past sandbox login and consent into review hand-off.
+- Standalone SMART: one recorded run past sandbox login and consent into review hand-off
+  (the 100-character `source_system` failure is fixed in code; the live run is still unrecorded).
 - ID token validation (signature, issuer, audience, nonce, expiry) is not built: no
   `openid` scope is requested and the stored nonce is never checked. Needed before any
   scope that returns an ID token is added.

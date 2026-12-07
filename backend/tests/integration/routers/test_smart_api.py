@@ -190,6 +190,29 @@ def test_callback_returns_a_safe_portal_error_for_provider_failure(client, smart
     assert "invalid_request" not in response.headers["location"]
 
 
+def test_callback_returns_to_the_portal_when_a_model_check_fails(client, smart_service) -> None:
+    """F6: a Pydantic error used to reach the clinician as raw JSON on the API host."""
+    from pydantic import BaseModel, Field
+    from pydantic import ValidationError as PydanticValidationError
+
+    class Limited(BaseModel):
+        value: str = Field(max_length=3)
+
+    with pytest.raises(PydanticValidationError) as caught:
+        Limited(value="too long")
+    smart_service.handle_callback.side_effect = caught.value
+
+    response = client.get(
+        "/api/v1/smart/callback?state=" + "s" * 32 + "&code=authorization-code",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"].endswith("/smart-import?smart_error=authorization_failed")
+    assert "too long" not in response.headers["location"]
+    assert "characters" not in response.headers["location"]
+
+
 def test_standalone_launch_may_omit_issuer_for_server_configuration(
     client, smart_service, clinician
 ) -> None:
