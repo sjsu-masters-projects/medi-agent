@@ -50,6 +50,11 @@ review, publish and follow up.
    (audited), or publishing without the item (it stays pending). "Ask the other team"
    notifies them and never clears it. A fingerprint binds both exact instructions; if
    either changes the acknowledgement is stale. Non-medication overlaps only warn.
+   The review screen follows the server's rules: "Create a new medication record" is
+   refused only for a medicine this plan already projects (another team's medicine of the
+   same name is compared and resolved at publication), "Update" is not offered for a
+   medicine another plan owns, and "Publish without these items" does not wait on the
+   items it leaves out, because the server leaves them out of every check too.
 10. Another team sees only medication instruction fields and plan metadata, never private
     source documents; non-medication overlaps reveal the category only. The other team is
     always told. The patient never sees a conflict and keeps current activities meanwhile.

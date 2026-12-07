@@ -247,7 +247,9 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
     const unverified = items.filter((item) => !item.is_removed && !(item.wording_verified && wordingComplete(item)));
     const undecidedMedications = items.filter((item) => !item.is_removed && item.category === "medication" && (
         !["create", "update"].includes(medicationText(item.medication.decision)) ||
-        (item.medication.decision === "create" && activeMedications.some((active) => active.name.trim().toLowerCase() === medicationText(item.medication.name).trim().toLowerCase()))
+        // The server refuses "create" only for a medicine this plan already projects; another
+        // care team's medicine of the same name is compared and resolved at publication (F10).
+        (item.medication.decision === "create" && activeMedications.some((active) => active.owned_by_this_plan !== false && active.name.trim().toLowerCase() === medicationText(item.medication.name).trim().toLowerCase()))
     ));
     const generationBlocked = Boolean(generation && generation.status !== "completed");
     const changes = useMemo(() => carePlanChanges(items, activePlan), [items, activePlan]);
@@ -422,7 +424,11 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
     const blockerCount = unresolved.length + overlapping.size + undecidedMedications.length + crossBlockedIds.size;
     const pendingUploads = retained.some(pendingUploadReview);
     const reviewReady = !saving && !generationBlocked && !hasUnsavedChanges && blockerCount === 0 && unverified.length === 0;
-    const canApproveIgnoringConflicts = !(saving || generationBlocked || overlapping.size > 0 || hasUnsavedChanges || unresolved.length > 0 || unverified.length > 0 || undecidedMedications.length > 0 || !note.trim());
+    // "Publish without these items" leaves the conflicting items out, and the server leaves them
+    // out of every check too, so they must not hold the button back here either (F10).
+    const keptOnly = (item: { id: string }) => !crossBlockedIds.has(item.id);
+    const keptOverlap = [...overlapping].some(([id, peers]) => keptOnly({ id }) && peers.some((peer) => keptOnly({ id: peer })));
+    const canApproveIgnoringConflicts = !(saving || generationBlocked || keptOverlap || hasUnsavedChanges || unresolved.some(keptOnly) || unverified.some(keptOnly) || undecidedMedications.some(keptOnly) || !note.trim());
     const canApprove = canApproveIgnoringConflicts && crossBlockedIds.size === 0;
     const withoutItems = items.filter((item) => crossBlockedIds.has(item.id)).map((item) => ({
         id: item.id, title: englishTitle(item),
@@ -523,7 +529,7 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
                     <p className="mt-0.5 text-xs text-muted">Compare with active records. Creating a new record is blocked if this exact medication name is already active.</p>
                 </div>
                 <details className="ma-disclosure"><summary className="min-h-8 py-1 text-[13px] font-medium text-ink-2">Compare active medications ({activeMedications.length})</summary><ul className="mt-2 list-disc space-y-0.5 pl-9 text-xs">{activeMedications.length ? activeMedications.map((medication) => <li key={medication.id}>{medication.name} · {medication.dosage} · {medication.frequency} · {medication.route}</li>) : <li>No active medications found.</li>}</ul></details>
-                <label className="block text-xs font-semibold">Publication decision<select className={fieldClass} value={medicationText(item.medication.decision) === "update" ? `update:${medicationText(item.medication.target_id)}` : medicationText(item.medication.decision)} onChange={(event) => { const [decision, targetId] = event.target.value.split(":"); patchItem(item.id, { medication: { ...item.medication, decision: decision || undefined, target_id: targetId || undefined } }); }}><option value="">Choose a decision</option><option value="create">Create a new medication record</option>{activeMedications.filter((medication) => medication.name.trim().toLocaleLowerCase() === medicationText(item.medication.name).trim().toLocaleLowerCase()).map((medication) => <option key={medication.id} value={`update:${medication.id}`}>Update {medication.name} · {medication.dosage} · {medication.frequency}</option>)}</select></label>
+                <label className="block text-xs font-semibold">Publication decision<select className={fieldClass} value={medicationText(item.medication.decision) === "update" ? `update:${medicationText(item.medication.target_id)}` : medicationText(item.medication.decision)} onChange={(event) => { const [decision, targetId] = event.target.value.split(":"); patchItem(item.id, { medication: { ...item.medication, decision: decision || undefined, target_id: targetId || undefined } }); }}><option value="">Choose a decision</option><option value="create">Create a new medication record</option>{activeMedications.filter((medication) => !medication.owned_by_other_plan && medication.name.trim().toLocaleLowerCase() === medicationText(item.medication.name).trim().toLocaleLowerCase()).map((medication) => <option key={medication.id} value={`update:${medication.id}`}>Update {medication.name} · {medication.dosage} · {medication.frequency}</option>)}</select></label>
                 <div className="grid gap-2 sm:grid-cols-3"><label className="text-xs font-semibold">Medication name<input className={fieldClass} value={medicationText(item.medication.name)} onChange={(event) => patchItem(item.id, { medication: { ...item.medication, name: event.target.value, decision: undefined, target_id: undefined } })} /></label><label className="text-xs font-semibold">Dose<input className={fieldClass} value={medicationText(item.medication.dosage)} onChange={(event) => patchItem(item.id, { medication: { ...item.medication, dosage: event.target.value } })} /></label><label className="text-xs font-semibold">Route<select className={fieldClass} value={medicationText(item.medication.route)} onChange={(event) => patchItem(item.id, { medication: { ...item.medication, route: event.target.value } })}><option value="">Choose route</option>{["oral", "topical", "inhaled", "iv", "im", "subcutaneous"].map((route) => <option key={route} value={route}>{route}</option>)}</select></label></div>
             </div> : null}
 

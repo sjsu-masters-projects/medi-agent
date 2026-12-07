@@ -161,12 +161,29 @@ class CarePlanService:
         versions = self._versions(UUID(str(plan["id"]))) if plan else []
         active = next((version for version in versions if version["status"] == "approved"), None)
         latest = versions[0] if versions else None
+        own_items = self._own_plan_item_ids(UUID(str(plan["id"]))) if plan else set()
         return {
             "care_plan_id": plan["id"] if plan else None,
             "latest": self._hydrate_plan(latest) if latest else None,
             "active": self._hydrate_plan(active) if active and active != latest else None,
             "patient_locale": self._patient_locale(patient_id),
-            "active_medications": self._active_medications(patient_id),
+            "active_medications": [
+                self._with_owner(row, own_items) for row in self._active_medications(patient_id)
+            ],
+        }
+
+    @staticmethod
+    def _with_owner(medication: dict[str, Any], own_items: set[str]) -> dict[str, Any]:
+        """Say whose plan an active medicine belongs to, using the rules publication applies.
+
+        The review screen needs this to match the server: a medicine this plan already projects
+        cannot be created again, and one owned by another plan cannot be updated from here.
+        """
+        owner = str(medication.get("care_plan_item_id") or "")
+        return {
+            **medication,
+            "owned_by_this_plan": bool(owner) and owner in own_items,
+            "owned_by_other_plan": bool(owner) and owner not in own_items,
         }
 
     def generation_for_clinician(
