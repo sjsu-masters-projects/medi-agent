@@ -423,6 +423,21 @@ async def test_sent_messages_are_the_requesting_clinicians_own() -> None:
         await service.list_patient_messages(UUID(THIRD), UUID(PATIENT))
 
 
+@pytest.mark.asyncio
+async def test_clinician_still_sees_notices_hidden_from_the_patient() -> None:
+    notice = {
+        "id": "n1",
+        "clinician_id": CLINICIAN,
+        "patient_id": PATIENT,
+        "subject": "Patient-confirmed symptom for review",
+        "body": "Patient confirmed: headache. Severity: 6/10.",
+        "symptom_report_id": "synthetic-report",
+        "created_at": "2026-10-03",
+    }
+    service = service_for(FakeDB(base_tables(clinician_messages=[notice])))
+    assert await service.list_patient_messages(UUID(CLINICIAN), UUID(PATIENT)) == [notice]
+
+
 # ── Timeline ────────────────────────────────────────────────────────────────────────────
 
 T = "2026-10-05T08:00:00+00:00"

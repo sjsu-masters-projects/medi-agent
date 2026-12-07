@@ -16,7 +16,10 @@ clinician Alerts), and selective email. Synthetic data only; `en-US` and `es-MX`
   clinician `/alerts`) with All or Unread, mark read and mark all read. Clinicians also
   get "Needs attention" (action items) and History with category filters. Items link to
   the exact visit, document, plan or conversation. Pre-conversation one-way messages sit
-  in a collapsed "Earlier messages" section of clinician Messages.
+  in a collapsed "Earlier messages" section of clinician Messages. The patient's
+  historical care-team messages leave out the notices written for clinicians (chat
+  escalations, confirmed-symptom hand-offs, high-severity draft answers and possible
+  medication errors); clinicians still see them.
 - **Email:** account recovery and clinician invitations, plus opt-in notices for
   appointments, unread messages, published plans, records needing patient action and
   (clinicians only) grouped review reminders. The address, a verification code and the
