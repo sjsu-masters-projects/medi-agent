@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CarePlanPanel } from "@/components/features/care-plan-panel";
 import {
@@ -125,6 +125,22 @@ describe("CarePlanPanel", () => {
         expect(screen.queryByText(/Choose whether each medication/)).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Approve and publish plan" })).not.toBeInTheDocument();
     });
+    it("does not flag an approved plan's published medicines as undecided", async () => {
+        const plan = { id: "approved", patient_id: "p", version_number: 1, status: "approved" as const, items: [{
+            id: "med", category: "medication", schedule: {}, uncertainty: [], conflict: {}, is_removed: false,
+            medication: { name: "Metformin", dosage: "500 mg", route: "oral", frequency: "Twice daily", decision: "create" },
+            ...verified("Metformin 500 mg", "Take 1 tablet with breakfast and 1 with dinner.", "Twice daily"),
+        }] };
+        vi.mocked(fetchClinicianCarePlanReviewContext).mockResolvedValue({
+            latest: plan, active: plan, patient_locale: "es-MX",
+            active_medications: [{ id: "chart-1", name: "Metformin", dosage: "500 mg", frequency: "Twice daily", route: "oral", instructions: "", care_plan_item_id: "med", owned_by_this_plan: true, owned_by_other_plan: false }],
+        });
+        vi.mocked(fetchClinicianCarePlanGeneration).mockResolvedValue(null);
+        render(<CarePlanPanel patientId="p" />);
+        const list = await screen.findByRole("navigation", { name: "Proposed items" });
+        expect(within(list).getByText("Medication")).not.toHaveClass("text-warn-ink");
+    });
+
     it("stages imported-record exclusions without changing approved carried items or publishing", async () => {
         const base = {category: "monitoring", title: "Imported record", instructions: "", frequency: "", schedule: {}, medication: {}, uncertainty: [], conflict: {}, is_removed: false, imported_evidence: true};
         const historical = {...base, id: "history", source_fact_id: "old-import"};

@@ -436,7 +436,9 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
     }));
     function itemState(item: EditableItem): "verified" | "blocker" | "unverified" | "removed" {
         if (item.is_removed) return "removed";
-        if (unresolvedIds.has(item.id) || overlapping.has(item.id) || undecidedIds.has(item.id) || crossBlockedIds.has(item.id) || pendingUploadReview(item)) return "blocker";
+        // Publication checks apply to a draft only. An approved version already passed them, and
+        // its own published medicines would otherwise read as duplicates of a "create" decision.
+        if (plan?.status === "draft" && (unresolvedIds.has(item.id) || overlapping.has(item.id) || undecidedIds.has(item.id) || crossBlockedIds.has(item.id) || pendingUploadReview(item))) return "blocker";
         return item.wording_verified && wordingComplete(item) ? "verified" : "unverified";
     }
     const positionOf = (id: string) => visibleItems.findIndex((item) => item.id === id) + 1;
