@@ -503,6 +503,45 @@ describe("TodayPage", () => {
         });
     });
 
+    describe("Keep in mind section", () => {
+        const daily = { id: "daily", targetId: "daily", type: FeedTaskType.MEDICATION, name: "Metformin 500 mg", frequency: "Twice daily", status: FeedTaskStatus.PENDING } as FeedTask;
+        const avoid = { id: "obligation:avoid:unscheduled", targetId: "avoid", type: FeedTaskType.OBLIGATION, name: "Avoid ibuprofen and naproxen", frequency: "Always", standingInstruction: true, status: FeedTaskStatus.PENDING, provider: { name: "Dr. Rivera" } } as FeedTask;
+
+        it("lists an ongoing instruction apart, with nothing to check off and no count", () => {
+            mockFeedData({ tasks: [avoid, daily], summary: { completed: 0, total: 2 } });
+            render(<TodayPage />);
+            expect(within(screen.getByRole("article", { name: "Next up" })).getByText("Metformin 500 mg")).toBeInTheDocument();
+            expect(screen.getByText("0 of 1 tasks completed")).toBeInTheDocument();
+            const section = screen.getByRole("region", { name: "Keep in mind" });
+            expect(within(section).getByText("Avoid ibuprofen and naproxen")).toBeInTheDocument();
+            expect(within(section).getByText("Always")).toBeInTheDocument();
+            expect(within(section).getByText("Ongoing instructions from your care team. Nothing to check off.")).toBeInTheDocument();
+            expect(within(section).queryByRole("button", { name: /Mark as|Log a dose/ })).not.toBeInTheDocument();
+            expect(screen.getAllByText("Avoid ibuprofen and naproxen")).toHaveLength(1);
+        });
+
+        it("shows no actions in the details sheet", async () => {
+            mockFeedData({ tasks: [avoid], summary: { completed: 0, total: 1 } });
+            render(<TodayPage />);
+            expect(screen.queryByText(/tasks completed/)).not.toBeInTheDocument();
+            fireEvent.click(screen.getByRole("button", { name: "Care plan details: Avoid ibuprofen and naproxen" }));
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).queryByRole("button", { name: /Mark as|Log a dose|I couldn't do this/ })).not.toBeInTheDocument();
+        });
+
+        it("renders the Spanish labels, and no section without ongoing instructions", () => {
+            mockFeedData({ tasks: [daily], summary: { completed: 0, total: 1 } });
+            const first = render(<TodayPage />);
+            expect(screen.queryByRole("region", { name: "Keep in mind" })).not.toBeInTheDocument();
+            first.unmount();
+            usePatientProfile.mockReturnValue({ preferredLanguage: "es-MX", timezone: "America/Los_Angeles" });
+            mockFeedData({ tasks: [{ ...avoid, frequency: "Siempre" }], summary: { completed: 0, total: 1 } });
+            render(<TodayPage />);
+            const section = screen.getByRole("region", { name: "Tenlo en cuenta" });
+            expect(within(section).getByText("Indicaciones continuas de tu equipo de atención. No hay nada que marcar.")).toBeInTheDocument();
+        });
+    });
+
     describe("ADR follow-up entry row", () => {
         it("is absent when no request is pending or the count has not loaded", () => {
             mockFeedData();

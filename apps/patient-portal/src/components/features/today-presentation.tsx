@@ -75,6 +75,7 @@ export function TodayTaskContent({ task, copy, status, timeLabel, disabled, onCo
     hero?: boolean; phase?: "saving" | "checked" | "leaving"; eyebrow?: string; showOwner?: boolean; lastLogged?: string;
 }) {
     const asNeeded = Boolean(task.asNeeded);
+    const standing = Boolean(task.standingInstruction);
     const medication = task.type === FeedTaskType.MEDICATION;
     const actionable = status === "active" || status === "missed";
     const category = activityType(task);
@@ -82,7 +83,7 @@ export function TodayTaskContent({ task, copy, status, timeLabel, disabled, onCo
     return <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
             {eyebrow ? <h2 className="font-mono text-xs uppercase tracking-[0.08em] text-muted">{eyebrow}</h2> : null}
-            {asNeeded ? null : <TaskStatusPill status={status} task={task} copy={copy} timeLabel={timeLabel} />}
+            {asNeeded || standing ? null : <TaskStatusPill status={status} task={task} copy={copy} timeLabel={timeLabel} />}
         </div>
         <div className="flex items-start gap-3.5">
             <TodayTaskIcon task={task} large />
@@ -111,7 +112,7 @@ export function TodayTaskContent({ task, copy, status, timeLabel, disabled, onCo
             </div>
             <Icon name="chevron" className="mt-0.5 h-4 w-4 shrink-0 self-center text-brand" />
         </div> : null}
-        {asNeeded ? <div className="space-y-2">
+        {standing ? null : asNeeded ? <div className="space-y-2">
             <button type="button" disabled={disabled} onClick={onComplete} className="ma-press min-h-11 w-full rounded-[14px] bg-brand-tint px-4 py-2.5 text-[15px] font-semibold text-brand hover:bg-[#D3E8E1] disabled:opacity-60">{copy.logDose}</button>
             {lastLogged ? <p className="text-center text-[13px] text-muted">{lastLogged}</p> : null}
         </div> : actionable ? <div className="space-y-2">
@@ -173,5 +174,24 @@ export function AsNeededRow({ task, copy, disabled, onDetails, onLog, lastLogged
         <div className="flex max-w-[42%] shrink-0 flex-col items-end">
             <button type="button" disabled={disabled} onClick={onLog} className="ma-press min-h-11 rounded-[11px] bg-brand-tint px-3 py-1.5 text-[13px] font-semibold text-brand hover:bg-[#D3E8E1] disabled:opacity-60">{copy.logDose}</button>
         </div>
+    </li>;
+}
+
+/** One ongoing instruction ("Always", "Any time"): read-only, nothing to check off. */
+export function StandingInstructionRow({ task, copy, onDetails, showOwner = false }: {
+    task: FeedTask; copy: TodayCopy; onDetails: () => void; showOwner?: boolean;
+}) {
+    const sub = task.frequency || task.description;
+    return <li className="px-[14px] py-3">
+        <button type="button" aria-label={`${copy.details}: ${task.name}`} onClick={onDetails} className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-xl text-left">
+            <TodayTaskIcon task={task} />
+            <span className="min-w-0 flex-1">
+                <span lang={task.contentLocale} className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{task.name}</span>
+                <TaskOwnerLine task={task} locale={copy.locale} showOwner={showOwner} />
+                {sub ? <span className="mt-0.5 line-clamp-2 block break-words text-[13px] text-muted [overflow-wrap:anywhere]">{sub}</span> : null}
+                {task.provider?.name ? <span className="block text-[13px] text-muted">{copy.prescribedBy(task.provider.name)}</span> : null}
+            </span>
+            <Icon name="chevron" className="h-4 w-4 shrink-0 text-muted" />
+        </button>
     </li>;
 }

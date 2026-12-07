@@ -66,6 +66,7 @@ def test_exact_activity_keeps_identity_and_does_not_mutate_inputs():
         {"instructions": "Changed"},
         {"frequency": "twice daily"},
         {"schedule": {"start_date": "2026-11-01"}},
+        {"schedule": {"kind": "ongoing"}},
         {"category": "other"},
         {"source_fact_id": None},
     ],
@@ -195,6 +196,25 @@ def test_preview_uses_today_dates_reminders_adherence_and_effective_dates():
         }
     ]
     assert feed.render_snapshot(snapshot)["tasks"][0]["status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    "kind,as_needed,standing",
+    [("routine", False, False), ("as_needed", True, False), ("ongoing", False, True)],
+)
+def test_preview_tasks_carry_the_kind_flags_the_patient_sees(kind, as_needed, standing):
+    rows = proposed_records([activity(schedule={"kind": kind})], records())
+    snapshot = FeedSnapshot(
+        date(2026, 10, 2),
+        "America/Los_Angeles",
+        [],
+        rows.obligations,
+        {"new-item": {"version_number": 2, "category": "movement", "schedule": {"kind": kind}}},
+        {},
+    )
+    task = FeedService(MagicMock()).render_snapshot(snapshot)["tasks"][0]
+    assert task["as_needed"] is as_needed
+    assert task["standing_instruction"] is standing
 
 
 def preview_service():

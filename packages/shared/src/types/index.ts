@@ -546,6 +546,8 @@ export interface FeedTask {
     requiresScheduleConfiguration?: boolean;
     /** Taken only when needed (PRN): shown apart from the daily tasks and never counted as missed. */
     asNeeded?: boolean;
+    /** An ongoing instruction ("Always", "Any time"): shown apart, nothing to check off. */
+    standingInstruction?: boolean;
     provider?: FeedProvider;
     carePlanItemId?: string;
     carePlan?: FeedCarePlanProvenance;

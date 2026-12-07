@@ -4,6 +4,8 @@ import type { Locale } from "@/types";
 const spanish: Record<string, string> = {
   "Ask your care team to clarify the frequency before setting routine reminders.":
     "Pide a tu equipo de atención que aclare la frecuencia antes de configurar recordatorios con horario fijo.",
+  "This is an ongoing instruction. It doesn't need a reminder.":
+    "Es una indicación continua. No necesita recordatorio.",
   "As-needed items should not create automatic reminders by default.":
     "Las indicaciones de uso según sea necesario no deben tener recordatorios automáticos de horario fijo.",
   "Follow the activity-based instruction. It does not specify a routine clock-time schedule.":

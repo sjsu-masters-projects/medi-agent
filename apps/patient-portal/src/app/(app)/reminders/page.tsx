@@ -32,6 +32,9 @@ import type {
 import { useSelector } from "react-redux";
 import { formatTimezoneLabel } from "@/content/timezone-label";
 
+// An ongoing instruction ("Always", "Any time") is clear; it just needs no reminder.
+const ONGOING_INSTRUCTION = "This is an ongoing instruction. It doesn't need a reminder.";
+
 const DAYS: ReminderDayOfWeek[] = [
   "monday",
   "tuesday",
@@ -481,6 +484,7 @@ export default function ReminderSettingsPage() {
                   drafts[key] ?? buildDraft(target, patientTimezone);
                 const disableAutomatic =
                   !target.guidance.supportsAutomaticReminders;
+                const ongoing = target.guidance.guidanceText === ONGOING_INSTRUCTION;
                 const isSaving = savingTargetKey === key;
                 const isEditing = editingKey === key;
 
@@ -519,7 +523,9 @@ export default function ReminderSettingsPage() {
                           !disableAutomatic &&
                           target.reminderSchedule.isEnabled
                             ? "bg-brand-tint text-brand-ink"
-                            : "bg-note-tint text-note-ink"
+                            : ongoing && !target.reminderSchedule
+                              ? "bg-surface-2 text-muted"
+                              : "bg-note-tint text-note-ink"
                         }`}
                       >
                         {target.reminderSchedule
@@ -619,7 +625,11 @@ export default function ReminderSettingsPage() {
                       </div>
                     ) : null}
 
-                    {disableAutomatic ? (
+                    {disableAutomatic && ongoing ? (
+                      <p className="rounded-xl bg-surface-2 p-3 text-sm leading-6 text-ink-2">
+                        {copy(ONGOING_INSTRUCTION)}
+                      </p>
+                    ) : disableAutomatic ? (
                       <p className="rounded-xl bg-note-tint p-3 text-sm leading-6 text-note-ink">
                         {target.guidance.guidanceText ? (
                           <span className="mb-2 block">

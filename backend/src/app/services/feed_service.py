@@ -13,12 +13,12 @@ from zoneinfo import ZoneInfo
 from supabase import Client
 
 from app.core.exceptions import ValidationError
+from app.models.care_plan import ScheduleKind, schedule_kind
 from app.services.activity_grouping import group_identical_activities
 from app.services.patient_wording import patient_text
 from app.services.reminder_schedule_service import (
     ReminderScheduleService,
-    infer_frequency_guidance,
-    is_as_needed,
+    guidance_for,
     occurrence_datetimes_for_day,
     schedule_matches_frequency,
     validate_timezone_name,
@@ -145,6 +145,7 @@ class FeedService:
                 reminder_map,
                 adherence_occurrence_map,
                 adherence_unscheduled_map,
+                snapshot.plan_items,
             )
         )
         tasks.extend(
@@ -154,6 +155,7 @@ class FeedService:
                 reminder_map,
                 adherence_occurrence_map,
                 adherence_unscheduled_map,
+                snapshot.plan_items,
             )
         )
 
@@ -165,10 +167,10 @@ class FeedService:
             target = targets.get((str(task["type"]), str(task["target_id"])))
             if target is not None:
                 task.update(patient_text(str(task["type"]), target, snapshot.locale))
-            # The source frequency decides; the localized wording is a second chance.
-            task["as_needed"] = is_as_needed(str((target or {}).get("frequency") or "")) or (
-                is_as_needed(str(task.get("frequency") or ""))
-            )
+            # The care-plan item's stored kind decides; legacy rows without an item are routine.
+            kind = self._kind_of(target or {}, snapshot.plan_items)
+            task["as_needed"] = kind is ScheduleKind.AS_NEEDED
+            task["standing_instruction"] = kind is ScheduleKind.ONGOING
             members = group_of.get((str(task["type"]), str(task["target_id"])))
             owners = [
                 owner
@@ -321,6 +323,13 @@ class FeedService:
             [(kind, str(row["id"])) for kind, row in group]
             for group in group_identical_activities(activities, plan_items)  # type: ignore[arg-type]
         ]
+
+    @staticmethod
+    def _kind_of(target: dict[str, Any], plan_items: dict[str, dict[str, Any]]) -> ScheduleKind:
+        """The stored kind of the plan item a record came from; routine for legacy records."""
+        item_id = target.get("care_plan_item_id")
+        plan_item = plan_items.get(str(item_id)) if item_id is not None else None
+        return schedule_kind(plan_item.get("schedule") if plan_item else None)
 
     @staticmethod
     def _plan_owner_for(target: dict[str, Any], snapshot: FeedSnapshot) -> dict[str, Any] | None:
@@ -820,6 +829,7 @@ class FeedService:
         reminder_map: dict[tuple[str, str], dict[str, Any]] | None = None,
         adherence_occurrence_map: dict[tuple[str, str, str], dict[str, Any]] | None = None,
         adherence_unscheduled_map: dict[tuple[str, str], dict[str, Any]] | None = None,
+        plan_items: dict[str, dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         """Transform medications to task format."""
         if isinstance(target_date_or_adherence_map, date):
@@ -836,12 +846,15 @@ class FeedService:
 
         tasks: list[dict[str, Any]] = []
         for med in medications:
-            guidance = infer_frequency_guidance(str(med.get("frequency") or ""))
+            kind = self._kind_of(med, plan_items or {})
+            guidance = guidance_for(str(med.get("frequency") or ""), kind)
             required_days = guidance.get("required_days_of_week")
             if required_days and target_date.strftime("%A").lower() not in required_days:
                 continue
             schedule = effective_reminder_map.get(("medication", str(med["id"])))
-            if schedule and schedule_matches_frequency(schedule, str(med.get("frequency") or "")):
+            if schedule and schedule_matches_frequency(
+                schedule, str(med.get("frequency") or ""), kind
+            ):
                 tasks.extend(
                     self._scheduled_tasks_for_item(
                         target_type="medication",
@@ -860,7 +873,7 @@ class FeedService:
                     target_id=str(med["id"]),
                     adherence_occurrence_map=effective_occurrence_map,
                 )
-            guidance = infer_frequency_guidance(str(med.get("frequency") or ""))
+            guidance = guidance_for(str(med.get("frequency") or ""), kind)
             tasks.append(
                 {
                     "id": f"medication:{med['id']}:unscheduled",
@@ -891,6 +904,7 @@ class FeedService:
         reminder_map: dict[tuple[str, str], dict[str, Any]] | None = None,
         adherence_occurrence_map: dict[tuple[str, str, str], dict[str, Any]] | None = None,
         adherence_unscheduled_map: dict[tuple[str, str], dict[str, Any]] | None = None,
+        plan_items: dict[str, dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         """Transform obligations to task format."""
         if isinstance(target_date_or_adherence_map, date):
@@ -907,12 +921,15 @@ class FeedService:
 
         tasks: list[dict[str, Any]] = []
         for obl in obligations:
-            guidance = infer_frequency_guidance(str(obl.get("frequency") or ""))
+            kind = self._kind_of(obl, plan_items or {})
+            guidance = guidance_for(str(obl.get("frequency") or ""), kind)
             required_days = guidance.get("required_days_of_week")
             if required_days and target_date.strftime("%A").lower() not in required_days:
                 continue
             schedule = effective_reminder_map.get(("obligation", str(obl["id"])))
-            if schedule and schedule_matches_frequency(schedule, str(obl.get("frequency") or "")):
+            if schedule and schedule_matches_frequency(
+                schedule, str(obl.get("frequency") or ""), kind
+            ):
                 tasks.extend(
                     self._scheduled_tasks_for_item(
                         target_type="obligation",
@@ -931,7 +948,7 @@ class FeedService:
                     target_id=str(obl["id"]),
                     adherence_occurrence_map=effective_occurrence_map,
                 )
-            guidance = infer_frequency_guidance(str(obl.get("frequency") or ""))
+            guidance = guidance_for(str(obl.get("frequency") or ""), kind)
             tasks.append(
                 {
                     "id": f"obligation:{obl['id']}:unscheduled",

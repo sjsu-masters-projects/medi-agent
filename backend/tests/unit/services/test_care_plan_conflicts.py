@@ -57,6 +57,7 @@ def test_exact_name_duplicate_is_a_review_blocker_not_interaction_advice():
         ("route", "topical"),
         ("instructions", "Different source instruction"),
         ("schedule", '{"days":["Monday"]}'),
+        ("schedule", '{"kind":"as_needed"}'),
     ],
 )
 def test_source_regimen_differences_block_without_choosing_a_regimen(field, value):
