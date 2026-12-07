@@ -176,3 +176,63 @@ export function OriginalText({
         </span>
     );
 }
+
+/**
+ * The English that sits under a Spanish original: the labelled translation, "Translating…",
+ * or a short unavailable note. The original above it is never replaced, and is never left
+ * without a word about its translation.
+ */
+export function TranslationUnder({
+    status,
+    translation,
+    modelId,
+    detail,
+    className = "",
+}: {
+    status: "pending" | "translated" | "unavailable";
+    translation?: string | null;
+    modelId?: string | null;
+    detail?: ReactNode;
+    className?: string;
+}) {
+    if (status === "pending") {
+        return (
+            <span className={`mt-1 block text-[11px] text-muted ${className}`} role="status">
+                Translating…
+            </span>
+        );
+    }
+    if (status === "unavailable" || !translation) {
+        return (
+            <span className={`mt-1 block text-[11px] text-muted ${className}`}>
+                Translation unavailable; the original Spanish is shown.
+            </span>
+        );
+    }
+    return (
+        <span className={`mt-1 block rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-2 ${className}`}>
+            <TranslationBadge detail={detail} modelId={modelId} />
+            <span className="mt-1 block whitespace-pre-wrap break-words" lang="en-US">
+                {translation}
+            </span>
+        </span>
+    );
+}
+
+/**
+ * For a dense row that is itself a link, where a popover cannot sit: the English as the
+ * text, marked as translated, with the original Spanish in the tooltip. The detail page
+ * shows the original and the full caveat.
+ */
+export function TranslatedInline({ original, translation }: { original: string; translation?: string | null }) {
+    if (!translation) return <span title={original}>{original}</span>;
+    return (
+        <span title={`${translation}\nTranslated from Spanish automatically; may contain errors.\nOriginal: ${original}`}>
+            <span className={`${CHIP} mr-1 bg-ai-tint text-ai-ink`}>
+                <Icon name="spark" aria-hidden="true" className="h-3 w-3" />
+                <span className="sr-only">Translated from Spanish:</span>
+            </span>
+            <span lang="en-US">{translation}</span>
+        </span>
+    );
+}

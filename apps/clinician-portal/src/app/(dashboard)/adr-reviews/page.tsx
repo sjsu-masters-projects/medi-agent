@@ -22,6 +22,8 @@ import { ClinicChip, ClinicFilterEmpty, ClinicFilterField } from "@/components/f
 import { useResolvedClinicFilter } from "@/hooks/use-clinic-filter";
 import { missingCount, queueTabOf, type QueueTab } from "@/components/features/adr-queue";
 import { fetchADRReviewQueue, type ADRReviewQueueItem } from "@/services/clinicians";
+import { glossFor, useEvidenceGlossesAcross, type GlossMap } from "@/components/features/evidence-gloss";
+import { TranslatedInline } from "@/components/ui/translation-note";
 
 type QueueSort = "score" | "oldest" | "newest";
 
@@ -48,8 +50,9 @@ const EMPTY_COPY: Record<QueueTab, string> = {
 const COLUMNS =
     "minmax(0,1.3fr) minmax(0,1.4fr) minmax(0,1.2fr) 150px 90px 56px 20px";
 
-function QueueRow({ item, from, showClinic }: { item: ADRReviewQueueItem; from: string; showClinic: boolean }) {
+function QueueRow({ item, from, showClinic, glosses }: { item: ADRReviewQueueItem; from: string; showClinic: boolean; glosses: GlossMap }) {
     const name = `${item.patientFirstName} ${item.patientLastName}`.trim();
+    const reaction = glossFor(glosses, item.symptom)?.gloss;
     const missing = missingCount(item);
     const href = `/adr-reviews/${item.id}${from ? `?from=${encodeURIComponent(from)}` : ""}`;
     const age = ageLabel(item.createdAt);
@@ -66,7 +69,7 @@ function QueueRow({ item, from, showClinic }: { item: ADRReviewQueueItem; from: 
                         <p className="truncate text-xs text-muted">{item.severity === null || item.severity === undefined ? "Severity not reported" : `Severity ${item.severity}/10`}</p>
                         {showClinic ? <ClinicChip className="mt-0.5" name={item.clinicName} /> : null}
                     </div>
-                    <p className="truncate text-sm text-ink-2" title={item.symptom}>{item.symptom}</p>
+                    <p className="truncate text-sm text-ink-2"><TranslatedInline original={item.symptom} translation={reaction} /></p>
                     <p className="truncate text-sm text-ink-2" title={item.suspectMedicationName}>{item.suspectMedicationName}</p>
                     <div>
                         <CausalityPill band={item.causality} score={item.naranjoScore} />
@@ -84,8 +87,8 @@ function QueueRow({ item, from, showClinic }: { item: ADRReviewQueueItem; from: 
                     </div>
                     {showClinic ? <ClinicChip name={item.clinicName} /> : null}
                     <div className="flex items-center justify-between gap-3">
-                        <p className="min-w-0 truncate text-[13px] text-ink-2" title={`${item.symptom} · ${item.suspectMedicationName}`}>
-                            {item.symptom} · {item.suspectMedicationName}
+                        <p className="min-w-0 truncate text-[13px] text-ink-2">
+                            <TranslatedInline original={item.symptom} translation={reaction} /> · {item.suspectMedicationName}
                         </p>
                         <p className="shrink-0 font-mono text-xs text-muted">
                             {missing ? <span className="mr-2 font-sans font-medium text-warn-ink">{missing} missing</span> : null}
@@ -160,6 +163,8 @@ function QueueContent() {
     const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
     const page = Math.min(Math.max(1, Number.parseInt(state.page, 10) || 1), pageCount);
     const rows = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    // LOC-003: English for the Spanish reactions on this page; the case page keeps the original.
+    const glosses = useEvidenceGlossesAcross(rows.map((item) => ({ patientId: item.patientId, text: item.symptom })));
 
     return (
         <div className="ma-page space-y-5">
@@ -214,7 +219,7 @@ function QueueContent() {
                         label={`${TABS.find((candidate) => candidate.value === tab)?.label} cases`}
                     >
                         {rows.map((item) => (
-                            <QueueRow from={query} item={item} key={item.id} showClinic={clinicFilter.multi} />
+                            <QueueRow from={query} glosses={glosses} item={item} key={item.id} showClinic={clinicFilter.multi} />
                         ))}
                     </ListTable>
                     <Pagination

@@ -93,6 +93,16 @@ class TestGlossing:
             assert await service.glosses_for([ENGLISH]) == {}
         gloss.assert_not_awaited()
 
+    async def test_text_recorded_as_spanish_skips_the_word_count_guess(self) -> None:
+        """A one-word symptom answer ("Cabeza") is Spanish because the report says so."""
+        assert needs_gloss("Cabeza") is False
+        service = _service()
+        gloss = AsyncMock(return_value=("Head", True, "gemini-test"))
+        with patch.object(module, "gloss_excerpt", gloss):
+            result = await service.glosses_for(["Cabeza", "  "], known_spanish=True)
+        assert [entry["gloss"] for entry in result.values()] == ["Head"]
+        gloss.assert_awaited_once()
+
     async def test_one_distinct_excerpt_is_glossed_once(self) -> None:
         service = _service()
         gloss = AsyncMock(return_value=(ENGLISH, True, "gemini-test"))

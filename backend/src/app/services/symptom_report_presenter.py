@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from app.intake.library import version_label
+from app.intake.record_candidates import english_part
 from app.models.symptom_report_history import (
     ClinicianSymptomReport,
     ReportAnswer,
@@ -25,7 +26,7 @@ _LABELS: dict[str, dict[str, str]] = {
         "onset": "When it started",
         "duration": "How long",
         "course": "How it has changed",
-        "severity": "Severity (0 to 10)",
+        "severity": "Severity (1–10)",
         "associated": "Other symptoms",
         "red_flags": "Warning signs",
         "product": "Product involved",
@@ -39,7 +40,7 @@ _LABELS: dict[str, dict[str, str]] = {
         "onset": "Cuándo empezó",
         "duration": "Cuánto tiempo",
         "course": "Cómo ha cambiado",
-        "severity": "Intensidad (0 a 10)",
+        "severity": "Intensidad (1 a 10)",
         "associated": "Otros síntomas",
         "red_flags": "Señales de alerta",
         "product": "Producto involucrado",
@@ -79,6 +80,11 @@ _UNRESOLVED = {
 _YES_NO = {"en-US": ("Yes", "No"), "es-MX": ("Sí", "No")}
 _PROVENANCE = {"patient_typed", "patient_spoken", "patient_message_confirmed", "record_confirmed"}
 _ORDER = tuple(_LABELS["en-US"])
+# Questions whose answer_type is "rating" in every approved release; the form answers them
+# with a choice (buttons or a select), so a form answer was selected, not typed.
+RATING_QUESTIONS = frozenset({"severity"})
+# Clinicians read English: question labels and fixed phrases always come from the en-US table.
+CLINICIAN_LOCALE = "en-US"
 
 
 def report_locale(card: dict[str, Any]) -> str:
@@ -91,8 +97,13 @@ def _scalar(value: Any, locale: str) -> str:
     return str(value)
 
 
-def present_answers(card: dict[str, Any]) -> list[ReportAnswer]:
+def present_answers(card: dict[str, Any], view_locale: str | None = None) -> list[ReportAnswer]:
+    """Answers as confirmed. ``view_locale`` sets the fixed labels; values stay as recorded,
+    except route and cadence labels the server built from the medication list, which have an
+    exact English equivalent."""
     locale = report_locale(card)
+    view = view_locale or locale
+    english_record = view == "en-US" and locale == "es-MX"
     raw = card.get("answers") or {}
     if not isinstance(raw, dict):
         return []
@@ -107,31 +118,81 @@ def present_answers(card: dict[str, Any]) -> list[ReportAnswer]:
             continue
         state = answer["state"]
         value = answer.get("value")
+        provenance = answer.get("provenance")
+        from_record = english_record and provenance == "record_confirmed"
         if state != "answered":
-            display = _UNRESOLVED[locale][state]
+            display = _UNRESOLVED[view][state]
         elif isinstance(value, dict):
-            labels = _PRODUCT_LABELS[locale]
+            labels = _PRODUCT_LABELS[view]
             display = "; ".join(
-                f"{labels.get(k, k)}: {_scalar(v, locale)}" for k, v in value.items()
+                f"{labels.get(k, k)}: {_record_part(k, _scalar(v, view), from_record)}"
+                for k, v in value.items()
+            )
+        elif isinstance(value, str) and from_record:
+            display = "; ".join(
+                " · ".join(english_part(part) for part in item.split(" · "))
+                for item in value.split("; ")
             )
         else:
-            display = _scalar(value, locale)
+            display = _scalar(value, view)
+        shown = provenance if provenance in _PROVENANCE else None
+        if (
+            shown == "patient_typed"
+            and key in RATING_QUESTIONS
+            and answer.get("input_mode") == "form"
+        ):
+            shown = "patient_selected"
         wording = answer.get("wording")
-        provenance = answer.get("provenance")
         origin = answer.get("origin")
         rows.append(
             ReportAnswer(
                 question_id=key,
-                label=_LABELS[locale].get(key, key),
+                label=_LABELS[view].get(key, key),
                 state=state,
                 display=display,
                 wording=wording if isinstance(wording, str) and wording.strip() else None,
                 captured_at=_parse(answer.get("captured_at")),
-                provenance=provenance if provenance in _PROVENANCE else None,
+                provenance=shown,
                 patient_added=isinstance(origin, dict) and origin.get("patient_added") is True,
             )
         )
     return rows
+
+
+def _record_part(key: str, text: str, from_record: bool) -> str:
+    return english_part(text) if from_record and key in {"dose", "route"} else text
+
+
+def translation_texts(card: dict[str, Any]) -> dict[str, str]:
+    """The patient's Spanish words on a clinician's screen, keyed "symptom", "summary" or by
+    question id. Fixed labels, numbers, yes/no and medication-list answers are excluded: they
+    are already shown in English or as recorded. Empty for an English report."""
+    if report_locale(card) != "es-MX":
+        return {}
+    answers = card.get("answers")
+    raw: dict[str, Any] = answers if isinstance(answers, dict) else {}
+    texts: dict[str, str] = {}
+    description = raw.get("description")
+    if isinstance(description, dict) and description.get("state") == "answered":
+        texts["symptom"] = str(card.get("symptom") or "")
+    if isinstance(card.get("summary"), str):
+        texts["summary"] = card["summary"]
+    for row in present_answers(card, CLINICIAN_LOCALE):
+        answer = raw[row.question_id]
+        value = answer.get("value")
+        if (
+            row.state != "answered"
+            or row.question_id in RATING_QUESTIONS
+            or (row.provenance == "record_confirmed" and not row.patient_added)
+            or answer.get("locale", "es-MX") != "es-MX"
+            or not (
+                isinstance(value, str)
+                or (isinstance(value, dict) and any(isinstance(v, str) for v in value.values()))
+            )
+        ):
+            continue
+        texts[row.question_id] = row.display
+    return {key: text for key, text in texts.items() if text.strip()}
 
 
 def _parse(value: Any) -> datetime | None:
@@ -210,18 +271,18 @@ def present_list_item(card: dict[str, Any]) -> SymptomReportListItem:
     return SymptomReportListItem(**_base(card))
 
 
-def present_detail(card: dict[str, Any]) -> SymptomReportDetail:
+def present_detail(card: dict[str, Any], view_locale: str | None = None) -> SymptomReportDetail:
     return SymptomReportDetail(
         **_base(card),
         body_area=card.get("body_area"),
         timezone=card.get("timezone"),
-        answers=present_answers(card),
+        answers=present_answers(card, view_locale),
         summary=card.get("summary"),
     )
 
 
 def present_clinician(card: dict[str, Any]) -> ClinicianSymptomReport:
-    base = present_detail(card).model_dump()
+    base = present_detail(card, CLINICIAN_LOCALE).model_dump()
     provenance = card.get("provenance") or {}
     safety = card.get("safety") or {}
     escalation = card.get("escalation") or {}

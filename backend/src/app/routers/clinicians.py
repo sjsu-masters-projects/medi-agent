@@ -92,7 +92,11 @@ from app.models.medwatch_form_3500 import (
     MedWatchListState,
 )
 from app.models.patient import PatientDetailRead
-from app.models.symptom_report_history import ClinicianSymptomReport, SymptomReportReview
+from app.models.symptom_report_history import (
+    ClinicianSymptomReport,
+    SymptomReportReview,
+    SymptomReportTranslations,
+)
 from app.services.clinician_service import ClinicianService
 from app.services.external_record_review_service import ExternalRecordReviewService
 from app.services.medwatch_service import MedWatchService
@@ -799,6 +803,26 @@ async def get_symptom_report(
 ) -> Any:
     """Confirmed answers, provenance and review state; drafts are never reachable."""
     return await service.get_symptom_report(user.id, patient_id, report_id)
+
+
+@router.post(
+    "/me/patients/{patient_id}/symptom-reports/{report_id}/translation",
+    response_model=SymptomReportTranslations,
+    summary="LOC-003: English beside a Spanish symptom report (idempotent)",
+    description=(
+        "Translates the patient's Spanish words in a confirmed report for an English-reading "
+        "clinician. The Spanish stays the record and the report is never changed. A piece "
+        "whose translation failed or changed a number, negation or medication name is "
+        "'unavailable'. An English report returns no items."
+    ),
+)
+async def translate_symptom_report(
+    patient_id: UUID,
+    report_id: UUID,
+    user: CurrentUser = Depends(_clinician_dep),
+    service: ClinicianService = Depends(_get_service),
+) -> Any:
+    return await service.translate_symptom_report(user.id, patient_id, report_id)
 
 
 @router.post(

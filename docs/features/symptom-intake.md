@@ -112,7 +112,12 @@ report. Patients use Nora and "My symptoms"; clinicians use the symptom report p
     server rechecks it against the source message, otherwise it is `patient_typed`) or
     `record_confirmed` (a tapped active medicine, with the medicine ids and whether she added
     text). Clinicians see it as one muted line per answer; older answers have none and show
-    no line.
+    no line. A severity chosen on the form (rating questions only) reads "Patient selected".
+20. Clinicians read a Spanish report in English without changing it: fixed labels and the
+    unknown/declined phrases come from the English table, medication-list route and cadence
+    labels map to their English labels, and the patient's own words keep the Spanish with a
+    labelled translation beneath ([language rule 17](language.md)). A translation never
+    enters `confirmed_content`, safety checks or a summary; the patient never sees one.
 
 ## Why it was built this way
 

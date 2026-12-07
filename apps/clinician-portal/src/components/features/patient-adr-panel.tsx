@@ -8,6 +8,8 @@ import { queueTabOf, STATUS_LABELS, type QueueTab } from "@/components/features/
 import { formatReviewTimestamp } from "@/components/features/review-time";
 import { CausalityPill } from "@/components/features/work-list";
 import { fetchADRReviewQueue, type ADRReviewQueueItem } from "@/services/clinicians";
+import { glossFor, useEvidenceGlosses } from "@/components/features/evidence-gloss";
+import { TranslatedInline } from "@/components/ui/translation-note";
 
 const STATUS_VARIANT: Record<QueueTab, "warning" | "info" | "success" | "neutral"> = {
     awaiting: "warning",
@@ -21,6 +23,8 @@ export function PatientADRPanel({ patientId }: { patientId: string }) {
     const [items, setItems] = useState<ADRReviewQueueItem[] | null>(null);
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    // LOC-003: English for Spanish reactions; the case page keeps the original beside it.
+    const glosses = useEvidenceGlosses(patientId, items?.map((item) => item.symptom) ?? []);
 
     useEffect(() => {
         let cancelled = false;
@@ -76,7 +80,7 @@ export function PatientADRPanel({ patientId }: { patientId: string }) {
                                 >
                                     <div className="min-w-0">
                                         <p className="truncate text-sm font-semibold text-ink">
-                                            {item.symptom} <span aria-hidden="true">·</span> {item.suspectMedicationName}
+                                            <TranslatedInline original={item.symptom} translation={glossFor(glosses, item.symptom)?.gloss} /> <span aria-hidden="true">·</span> {item.suspectMedicationName}
                                         </p>
                                         <p className="text-xs text-muted">
                                             Captured{" "}

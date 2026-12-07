@@ -47,6 +47,10 @@ import {
     type Option,
 } from "@/services/medwatch-form-3500";
 import { formatClinicianDate } from "@/utils/dates";
+import { GlossUnder, glossFor, useEvidenceGlosses } from "@/components/features/evidence-gloss";
+
+/** The MedWatch form keeps exactly what was entered; the English is only for reading it. */
+const NARRATIVE_GLOSS_NOTE = <p>Reading aid only. The form keeps the text above unchanged; nothing here is filed.</p>;
 
 const fieldsetClass = "min-w-0 space-y-3 rounded-xl border border-line p-4";
 const legendClass = "px-1 text-[13px] font-semibold text-ink";
@@ -465,6 +469,8 @@ export function MedWatchDraftCard({
     const [form, setForm] = useState(draft.formData);
     // The server revision and values the form was last synced from.
     const [baseline, setBaseline] = useState({ revision: draft.revision, formData: draft.formData });
+    // LOC-003: English beside a Spanish saved narrative (B5); an unsaved edit has none.
+    const narrativeGlosses = useEvidenceGlosses(draft.patientId, [baseline.formData.section_b.narrative]);
     const [error, setError] = useState<string | null>(null);
     const [dialog, setDialog] = useState<DialogKind | null>(null);
     const pending = useRef(false);
@@ -623,6 +629,7 @@ export function MedWatchDraftCard({
                             value={b.narrative}
                             warnings={warningsFor("section_b.narrative")}
                         />
+                        <GlossUnder detail={NARRATIVE_GLOSS_NOTE} gloss={glossFor(narrativeGlosses, b.narrative)} />
                         <fieldset className="min-w-0 space-y-3">
                             <legend className={labelTextClass}>B6 Relevant tests/laboratory data</legend>
                             {b.tests.length === 0 ? (
@@ -1157,6 +1164,7 @@ export function MedWatchDraftCard({
                                     <div className="min-w-0 sm:col-span-2">
                                         <dt className="text-xs text-muted">Event (B5)</dt>
                                         <dd className={`line-clamp-3 text-sm text-ink-2 ${wrapClass}`}>{b.narrative || "—"}</dd>
+                                        {glossFor(narrativeGlosses, b.narrative) ? <dd><GlossUnder detail={NARRATIVE_GLOSS_NOTE} gloss={glossFor(narrativeGlosses, b.narrative)} /></dd> : null}
                                     </div>
                                 </dl>
                                 {gateIssues.length > 0 ? (

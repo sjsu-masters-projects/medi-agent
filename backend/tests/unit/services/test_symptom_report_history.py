@@ -1,6 +1,8 @@
 """Presenter and service behavior with a synthetic database card; SQL is tested separately."""
 
-from unittest.mock import AsyncMock, MagicMock
+import json
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -12,8 +14,15 @@ from app.core.exceptions import (
     ServiceUnavailableError,
     ValidationError,
 )
+from app.intake.library import load_library
 from app.services.symptom_report_history_service import SymptomReportHistoryService
-from app.services.symptom_report_presenter import present_clinician, present_list_item
+from app.services.symptom_report_presenter import (
+    RATING_QUESTIONS,
+    present_clinician,
+    present_detail,
+    present_list_item,
+    translation_texts,
+)
 
 PATIENT = uuid4()
 REPORT = uuid4()
@@ -119,12 +128,20 @@ def test_escalation_event_requires_delivery():
     ]
 
 
-def test_answers_are_in_the_patient_language_and_never_estimated():
-    report = present_clinician(card())
-    by_id = {a.question_id: a for a in report.answers}
-    assert by_id["severity"].label == "Intensidad (0 a 10)" and by_id["severity"].display == "6"
+def test_patient_reads_her_own_language_and_answers_are_never_estimated():
+    by_id = {a.question_id: a for a in present_detail(card()).answers}
+    assert by_id["severity"].label == "Intensidad (1 a 10)" and by_id["severity"].display == "6"
     assert by_id["course"].display == "No sé" and by_id["course"].state == "unknown"
     assert "Producto: Prueba" in by_id["product"].display
+
+
+def test_clinician_reads_fixed_labels_in_english_for_a_spanish_report():
+    report = present_clinician(card())
+    by_id = {a.question_id: a for a in report.answers}
+    assert by_id["severity"].label == "Severity (1–10)" and by_id["severity"].display == "6"
+    assert by_id["course"].label == "How it has changed"
+    assert by_id["course"].display == "I don’t know" and by_id["course"].state == "unknown"
+    assert by_id["product"].display == "Product concern: Yes; Product: Prueba"
     assert report.reviews == [] and report.provenance.consent_recorded
     assert report.triage.safety_result == "no_existing_rule_matched"
 
@@ -149,6 +166,159 @@ def test_answer_provenance_is_mapped_and_tolerates_legacy_or_unknown_values():
     assert by_id["bogus"].provenance is None
     assert by_id["legacy"].provenance is None and by_id["legacy"].patient_added is False
     assert "medication_ids" not in by_id["product"].model_dump_json()
+
+
+def test_medication_list_answers_show_english_route_and_cadence_for_clinicians():
+    record = {"provenance": "record_confirmed", "origin": {"kind": "record"}}
+    answers = {
+        "product": {
+            "state": "answered",
+            "value": {
+                "concern": True,
+                "name": "Metformina",
+                "dose": "Dos veces al día",
+                "route": "Por la boca",
+            },
+            **record,
+        },
+        "concomitant": {
+            "state": "answered",
+            "value": "Lisinopril · 10 mg · Todos los días · Por la boca; Aspirina · Una tableta",
+            **record,
+        },
+    }
+    by_id = {a.question_id: a for a in present_clinician(card(answers=answers)).answers}
+    assert by_id["product"].display == (
+        "Product concern: Yes; Product: Metformina; Dose: Twice daily; Route: By mouth"
+    )
+    assert by_id["concomitant"].display == (
+        "Lisinopril · 10 mg · Daily · By mouth; Aspirina · Una tableta"
+    )
+    patient = {a.question_id: a for a in present_detail(card(answers=answers)).answers}
+    assert "Dosis: Dos veces al día; Vía: Por la boca" in patient["product"].display
+
+
+def test_a_typed_product_keeps_the_patients_words():
+    answers = {"product": {"state": "answered", "value": {"name": "Té", "dose": "Por la boca"}}}
+    answer = present_clinician(card(answers=answers)).answers[0]
+    assert answer.display == "Product: Té; Dose: Por la boca"
+
+
+def test_a_tapped_severity_is_selected_not_typed():
+    def severity(**extra):
+        answers = {"severity": {"state": "answered", "value": 7, **extra}}
+        return present_clinician(card(answers=answers)).answers[0].provenance
+
+    assert severity(provenance="patient_typed", input_mode="form") == "patient_selected"
+    assert severity(provenance="patient_typed", input_mode="typed") == "patient_typed"
+    assert severity(provenance="patient_spoken", input_mode="voice") == "patient_spoken"
+    assert severity(input_mode="form") is None
+    text = {"state": "answered", "value": "x", "provenance": "patient_typed", "input_mode": "form"}
+    other = present_clinician(card(answers={"location": text})).answers[0]
+    assert other.provenance == "patient_typed"
+
+
+def test_rating_questions_match_every_approved_release():
+    root = Path(load_library.__code__.co_filename).parent / "question_library"
+    for version in json.loads((root / "manifest.json").read_text())["bundles"]:
+        bundle = load_library(version)
+        assert {q.id for q in bundle.questions if q.answer_type == "rating"} == RATING_QUESTIONS
+
+
+def test_translation_texts_are_the_patients_spanish_words_only():
+    answers = {
+        "description": {"state": "answered", "value": "Me duele la cabeza", "locale": "es-MX"},
+        "location": {"state": "answered", "value": "Cabeza"},
+        "onset": {"state": "answered", "value": "Yesterday", "locale": "en-US"},
+        "severity": {"state": "answered", "value": 6},
+        "course": {"state": "unknown", "value": None},
+        "product": {"state": "answered", "value": {"concern": False}},
+        "concomitant": {
+            "state": "answered",
+            "value": "Metformina · Por la boca",
+            "provenance": "record_confirmed",
+            "origin": {"kind": "record", "patient_added": False},
+        },
+        "history": {
+            "state": "answered",
+            "value": "Metformina · Por la boca; un té",
+            "provenance": "record_confirmed",
+            "origin": {"kind": "record", "patient_added": True},
+        },
+    }
+    texts = translation_texts(
+        card(answers=answers, symptom="Me duele la cabeza", summary="¿Qué pasó? Me duele")
+    )
+    assert texts == {
+        "symptom": "Me duele la cabeza",
+        "summary": "¿Qué pasó? Me duele",
+        "description": "Me duele la cabeza",
+        "location": "Cabeza",
+        "history": "Metformina · By mouth; un té",
+    }
+    assert translation_texts(card(answers=answers, locale="en-US")) == {}
+
+
+@pytest.mark.asyncio
+async def test_report_translation_marks_each_piece_and_keeps_the_report():
+    from app.services import evidence_gloss
+    from app.services.clinician_service import ClinicianService
+
+    answers = {
+        "description": {"state": "answered", "value": "Me duele la cabeza"},
+        "location": {"state": "answered", "value": "Cabeza"},
+    }
+    raw = card(answers=answers, symptom="Me duele la cabeza", summary=None)
+    service = ClinicianService(MagicMock())
+    history = MagicMock()
+    history.clinician_card = AsyncMock(return_value=raw)
+    service._symptom_reports = MagicMock(return_value=history)  # type: ignore[method-assign]
+    service._active_medication_names = AsyncMock(return_value=["Metformina"])  # type: ignore[method-assign]
+
+    async def glosses(self, texts, protected, known_spanish=False):
+        assert known_spanish is True and protected == ["Metformina"]
+        if texts == ["Cabeza"]:
+            return {}  # failed, guard-rejected or retried too soon
+        return {"a": {"excerpt": texts[0], "gloss": "My head hurts", "model_id": "m"}}
+
+    with patch.object(evidence_gloss.EvidenceGlossService, "glosses_for", glosses):
+        result = await service.translate_symptom_report(uuid4(), PATIENT, REPORT)
+    items = {item["key"]: item for item in result["items"]}
+    assert items["symptom"]["translation"] == "My head hurts"
+    assert items["description"] == {
+        "key": "description",
+        "status": "translated",
+        "translation": "My head hurts",
+        "model_id": "m",
+    }
+    assert items["location"]["status"] == "unavailable"
+    assert items["location"]["translation"] is None
+    assert raw["answers"]["location"]["value"] == "Cabeza"
+
+
+@pytest.mark.asyncio
+async def test_an_english_report_is_never_sent_for_translation():
+    from app.services import evidence_gloss
+    from app.services.clinician_service import ClinicianService
+
+    service = ClinicianService(MagicMock())
+    history = MagicMock()
+    history.clinician_card = AsyncMock(return_value=card(locale="en-US"))
+    service._symptom_reports = MagicMock(return_value=history)  # type: ignore[method-assign]
+    glosses = AsyncMock()
+    with patch.object(evidence_gloss.EvidenceGlossService, "glosses_for", glosses):
+        result = await service.translate_symptom_report(uuid4(), PATIENT, REPORT)
+    assert result["items"] == []
+    glosses.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_report_translation_is_authorized_like_a_read():
+    denied = AsyncMock(side_effect=AuthorizationError("no"))
+    service, db = rpc_service(card(), authorize=denied)
+    with pytest.raises(AuthorizationError):
+        await service.clinician_card(uuid4(), PATIENT, REPORT)
+    db.rpc.assert_not_called()
 
 
 def rpc_service(result=None, error=None, authorize=None):

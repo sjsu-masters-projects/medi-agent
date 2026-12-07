@@ -5,7 +5,7 @@ import { Icon } from "@/components/ui/icons";
 import { ADRClinicianAnswers } from "@/components/features/adr-clinician-answers";
 import { answerLabel, questionLabel } from "@/components/features/adr-questions";
 import { ADRReviewActions } from "@/components/features/adr-review-actions";
-import { EvidenceGlossLine, glossFor, useEvidenceGlosses, type GlossMap } from "@/components/features/evidence-gloss";
+import { EvidenceGlossLine, GlossUnder, glossFor, useEvidenceGlosses, type GlossMap } from "@/components/features/evidence-gloss";
 import { queueTabOf, STATUS_LABELS, type QueueTab } from "@/components/features/adr-queue";
 import { CareTeamSelect, useCareTeamChoice } from "@/components/features/care-team-select";
 import { MedWatchPreparationAction } from "@/components/features/medwatch-preparation-action";
@@ -225,6 +225,8 @@ export function ADRReviewCard({
     const open = item.status === "draft";
     /* LOC-003 item 2: one gloss request covers every Spanish answer quoted on this card. */
     const glosses = useEvidenceGlosses(item.patientId, [
+        item.symptom,
+        item.onset,
         ...item.evidence.map((entry) => entry.evidence),
         ...item.patientResponses.map((response) => response.evidence),
     ]);
@@ -265,14 +267,20 @@ export function ADRReviewCard({
                             Summary
                         </h2>
                         <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                            <Fact label="Reported symptom">{item.symptom}</Fact>
+                            <Fact label="Reported symptom">
+                                {item.symptom}
+                                <GlossUnder gloss={glossFor(glosses, item.symptom)} />
+                            </Fact>
                             <Fact label="Severity">
                                 <span className="font-mono">
                                     {item.severity === null ? "Unknown / not provided" : `${item.severity}/10`}
                                 </span>
                             </Fact>
                             <Fact label="Suspect medication">{item.suspectMedicationName}</Fact>
-                            <Fact label="Onset">{item.onset || "Not recorded"}</Fact>
+                            <Fact label="Onset">
+                                {item.onset || "Not recorded"}
+                                <GlossUnder gloss={glossFor(glosses, item.onset)} />
+                            </Fact>
                             <Fact label="Captured">
                                 <time dateTime={item.createdAt}>{formatReviewTimestamp(item.createdAt)}</time>
                             </Fact>

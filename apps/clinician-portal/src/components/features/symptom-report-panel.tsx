@@ -3,10 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, ErrorState, Modal } from "@/components/ui";
 import { CareTeamSelect, useCareTeamChoice } from "@/components/features/care-team-select";
+import { mayNeedGloss } from "@/components/features/evidence-gloss";
+import { TranslationUnder } from "@/components/ui/translation-note";
 import {
     fetchSymptomReport,
     markSymptomReportReviewed,
+    translateSymptomReport,
     type ClinicianSymptomReport,
+    type ReportTextTranslation,
     type SymptomReportAnswer,
 } from "@/services/clinicians";
 
@@ -33,6 +37,7 @@ const EVENT_LABEL: Record<string, string> = {
 
 const PROVENANCE_LABELS: Record<NonNullable<SymptomReportAnswer["provenance"]>, string> = {
     patient_typed: "Patient typed",
+    patient_selected: "Patient selected",
     patient_spoken: "Patient spoke (transcribed)",
     patient_message_confirmed: "From patient's message to Nora, confirmed by patient",
     record_confirmed: "From medication list, confirmed by patient",
@@ -71,6 +76,58 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     );
 }
 
+type ReportTranslation = { state: "idle" | "pending" | "done" | "failed"; items: Map<string, ReportTextTranslation> };
+
+/**
+ * LOC-003: English beside a Spanish report, asked for once when `enabled` turns on. The
+ * Spanish stays on screen as the record; a failed request leaves it there with a note.
+ */
+function useReportTranslation(patientId: string, reportId: string, enabled: boolean): ReportTranslation {
+    const [result, setResult] = useState<ReportTranslation & { key: string }>({ key: "", state: "idle", items: new Map() });
+    const key = enabled ? `${patientId}/${reportId}` : "";
+    useEffect(() => {
+        if (!key) return;
+        let active = true;
+        translateSymptomReport(patientId, reportId).then(
+            (response) => {
+                if (active) setResult({ key, state: "done", items: new Map(response.items.map((item) => [item.key, item])) });
+            },
+            () => { if (active) setResult({ key, state: "failed", items: new Map() }); },
+        );
+        return () => { active = false; };
+        // `key` stands for patientId and reportId while enabled.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key]);
+    return result.key === key ? result : { state: key ? "pending" : "idle", items: new Map() };
+}
+
+/** The English for one piece, once the request has answered; nothing for a piece that needs none. */
+function PieceTranslation({ translation, piece }: { translation: ReportTranslation; piece: string }) {
+    const item = translation.state === "done" ? translation.items.get(piece) : undefined;
+    return item ? <TranslationUnder modelId={item.model_id} status={item.status} translation={item.translation} /> : null;
+}
+
+/** Whole-request states: one line while translating or after a failed request, never a blank. */
+function RequestState({ translation }: { translation: ReportTranslation }) {
+    if (translation.state === "pending") return <TranslationUnder status="pending" />;
+    if (translation.state === "failed") return <TranslationUnder status="unavailable" />;
+    return null;
+}
+
+/** The symptom card's confirmed summary; a Spanish one is translated when first opened. */
+export function ConfirmedSummary({ patientId, reportId, summary }: { patientId: string; reportId: string; summary: string }) {
+    const [opened, setOpened] = useState(false);
+    const translation = useReportTranslation(patientId, reportId, opened && mayNeedGloss(summary));
+    return (
+        <details className="mt-2 text-sm" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
+            <summary className="min-h-11 cursor-pointer py-2">Confirmed patient summary</summary>
+            <p className="whitespace-pre-wrap">{summary}</p>
+            <RequestState translation={translation} />
+            <PieceTranslation piece="summary" translation={translation} />
+        </details>
+    );
+}
+
 /** Structured detail of one patient-confirmed symptom report, with an audited "Mark reviewed". */
 export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }: {
     patientId: string;
@@ -83,6 +140,7 @@ export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }:
     const [saving, setSaving] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const team = useCareTeamChoice(patientId);
+    const translation = useReportTranslation(patientId, reportId, report?.locale === "es-MX");
 
     useEffect(() => {
         let active = true;
@@ -121,6 +179,7 @@ export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }:
                     <>
                         <header className="space-y-2">
                             <h3 className="break-words text-base font-semibold text-ink" lang={report.locale}>{report.symptom}</h3>
+                            <PieceTranslation piece="symptom" translation={translation} />
                             <div className="flex flex-wrap items-center gap-2">
                                 <Badge variant={report.severity === null ? "neutral" : report.severity >= 8 ? "danger" : report.severity >= 5 ? "warning" : "neutral"}>
                                     {report.severity === null ? "Severity unknown / not provided" : `Severity ${report.severity}/10`}
@@ -138,10 +197,12 @@ export function SymptomReportPanel({ patientId, reportId, onClose, onReviewed }:
                                     {report.answers.some((answer) => answer.provenance) && (
                                         <p className="mt-1 text-xs text-muted">Each answer shows where it came from; every answer was confirmed by the patient.</p>
                                     )}
-                                    <dl lang={report.locale} className="divide-y divide-line">
+                                    <RequestState translation={translation} />
+                                    <dl className="divide-y divide-line">
                                         {report.answers.map((answer) => (
                                             <Row key={answer.question_id} label={answer.label}>
-                                                {answer.display}
+                                                <span lang={answer.state === "answered" ? report.locale : "en-US"}>{answer.display}</span>
+                                                <PieceTranslation piece={answer.question_id} translation={translation} />
                                                 {answer.provenance && (
                                                     <span className="mt-0.5 block text-xs text-muted" lang="en-US">
                                                         {PROVENANCE_LABELS[answer.provenance]}{answer.patient_added ? "; patient added more" : ""}
