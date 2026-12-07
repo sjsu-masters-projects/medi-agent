@@ -104,6 +104,14 @@ def normalize_supported_frequency(frequency: str) -> str:
     }
     if value in aliases:
         return aliases[value]
+    # Two doses taken with food are still two daily doses; the patient chooses meal-time
+    # reminders. "Twice daily with meals" left an approved medicine without reminders.
+    if re.fullmatch(
+        r"(?:twice|2x|two times) (?:daily|a day|per day) with (?:meals|food)"
+        r"|dos veces al dia con (?:las )?(?:comidas|alimentos)",
+        value,
+    ):
+        return "twice daily"
     # One dose at a named time of day is a daily routine, not an unclear frequency:
     # "at bedtime" and "every morning" left an approved activity without reminders.
     if re.fullmatch(

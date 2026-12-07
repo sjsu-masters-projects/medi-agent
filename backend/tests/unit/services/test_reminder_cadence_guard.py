@@ -22,6 +22,19 @@ def test_explicit_daily_routines_support_matching_reminders(frequency, times):
     assert schedule_matches_frequency({"times_of_day": times, "days_of_week": DAY_ORDER}, frequency)
 
 
+@pytest.mark.parametrize(
+    "frequency",
+    ["Twice daily with meals", "twice a day with food", "Dos veces al día con las comidas"],
+)
+def test_twice_daily_with_food_supports_two_reminders(frequency):
+    guidance = infer_frequency_guidance(frequency)
+    assert guidance == infer_frequency_guidance("twice daily")
+    assert guidance["supports_automatic_reminders"] is True
+    assert schedule_matches_frequency(
+        {"times_of_day": ["08:00", "18:00"], "days_of_week": DAY_ORDER}, frequency
+    )
+
+
 def test_explicit_weekdays_cannot_be_replaced_with_other_three_days():
     frequency = "Monday, Wednesday, and Friday after dinner"
     schedule = {"times_of_day": ["18:00"], "days_of_week": ["monday", "wednesday", "friday"]}

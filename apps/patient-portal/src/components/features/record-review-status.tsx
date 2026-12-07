@@ -4,10 +4,15 @@ import type { Document, Locale } from "@/types";
 export function RecordReviewStatus({
   status,
   locale,
+  uploadedByRole,
 }: {
   status: Document["reviewStatus"];
   locale: Locale;
+  uploadedByRole?: Document["uploadedByRole"];
 }) {
+  // Only a patient's own upload is reviewed as a source. A care-team upload has no review
+  // status by design, and its uploader line already says the care team added it.
+  if (!status && uploadedByRole && uploadedByRole !== "patient") return null;
   const spanish = locale === "es-MX";
   const label =
     status === "approved"
