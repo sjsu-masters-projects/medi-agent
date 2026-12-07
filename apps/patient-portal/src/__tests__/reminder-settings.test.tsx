@@ -208,6 +208,32 @@ describe("Reminder settings", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["en-US", "Always", "This is an ongoing instruction. It doesn't need a reminder."],
+    ["es-MX", "Siempre", "Es una indicación continua. No necesita recordatorio."],
+  ] as const)("shows an ongoing instruction as clear, not as needing clarification (%s)", async (locale, frequency, note) => {
+    profileSettings.locale = locale;
+    const entry = {
+      ...target("avoid", "Avoid ibuprofen and naproxen", false),
+      frequency,
+      guidance: {
+        supports_automatic_reminders: false,
+        recommended_times_per_day: 0,
+        recommended_days_per_week: null,
+        guidance_text: "This is an ongoing instruction. It doesn't need a reminder.",
+      },
+    };
+    get.mockImplementation((path: string) =>
+      Promise.resolve(path.endsWith("/me") ? { timezone: "America/Los_Angeles" } : [entry]),
+    );
+    render(<ReminderSettingsPage />);
+    await screen.findByText("Avoid ibuprofen and naproxen");
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText(/clarify the frequency|aclare la frecuencia/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This item stays available in Today/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Set reminder|Configurar recordatorio/ })).not.toBeInTheDocument();
+  });
+
   it("retains an existing timezone and offers removal of unsafe legacy reminders without an editor", async () => {
     const entry = {
       ...target("check", "After-walking check", false),

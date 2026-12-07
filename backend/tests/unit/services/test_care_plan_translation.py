@@ -10,6 +10,7 @@ from uuid import UUID
 import pytest
 
 from app.core.exceptions import ValidationError
+from app.models.care_plan import CarePlanDraftSelection
 from app.models.generation import (
     GenerationErrorCode,
     GenerationProviderError,
@@ -171,7 +172,13 @@ async def test_generation_step_stores_unverified_drafts_for_untranslated_items(
 async def test_unavailable_translation_never_fails_generation(monkeypatch) -> None:
     db, service = _service([])
     service._plan_facts = MagicMock(return_value=[{"id": "f", "fact_type": "obligation"}])  # type: ignore[method-assign]
-    service._select_categories = AsyncMock(return_value={"f": "movement"})  # type: ignore[method-assign]
+    service._classify_facts = AsyncMock(  # type: ignore[method-assign]
+        return_value={
+            "f": CarePlanDraftSelection.model_validate(
+                {"source_fact_id": PLAN, "category": "movement"}
+            )
+        }
+    )  # type: ignore[method-assign]
     service._item_from_fact = MagicMock(return_value={"source_fact_id": "f"})  # type: ignore[method-assign]
     service._open_draft = MagicMock(return_value={"id": str(PLAN)})  # type: ignore[method-assign]
     service._draft_missing_translations = AsyncMock(  # type: ignore[method-assign]

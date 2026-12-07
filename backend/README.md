@@ -102,6 +102,17 @@ hosted-target authorization through the [migration guide](../docs/supabase_setup
 no backend or portal release depends on it, and until it is applied new replies keep naming
 the asker.
 
+## Care-plan schedule type rollout
+
+Care-plan items store a schedule type in `schedule.kind` (`routine`, `as_needed` or
+`ongoing`; absent means routine). Patient Today, reminder settings and the reminder cron read
+it instead of the frequency wording. `108_care_plan_schedule_kind.sql` replaces two functions
+in place, keeping their grants, and is safe to re-run: reminder notifications stop for
+as-needed and ongoing items, and generated drafts keep the proposed type. Apply it with
+explicit hosted-target authorization through the
+[migration guide](../docs/supabase_setup_guide.md). Either order with the backend release is
+safe; until it is applied, generated drafts arrive as routine and the clinician sets the type.
+
 ## Run
 
 ```bash

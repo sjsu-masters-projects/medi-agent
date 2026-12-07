@@ -17,9 +17,11 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.models.care_plan import (
     PATIENT_LOCALES,
     CarePlanCategory,
+    CarePlanDraftSelection,
     CarePlanDraftUpdate,
     CarePlanItemUpdate,
     PatientLocale,
+    ScheduleKind,
 )
 from app.models.clinical_fact import (
     ClinicalFactCreate,
@@ -1184,13 +1186,14 @@ class CarePlanService:
         if not facts:
             self._finish_request(claim, status="completed", plan_id=None)
             return
-        categories = await self._select_categories(facts)
+        selections = await self._classify_facts(facts)
         conflicts = self._medication_conflicts(facts)
         proposed = [
             self._item_from_fact(
                 fact,
-                category=categories[str(fact["id"])],
+                category=selections[str(fact["id"])].category.value,
                 conflict=conflicts.get(str(fact["id"]), {}),
+                kind=selections[str(fact["id"])].schedule_kind,
             )
             for fact in facts
         ]
@@ -1254,7 +1257,9 @@ class CarePlanService:
         eligible = eligible_fact_ids(self.db, patient_id, [str(fact["id"]) for fact in facts])
         return [fact for fact in facts if str(fact["id"]) in eligible]
 
-    async def _select_categories(self, facts: list[dict[str, Any]]) -> dict[str, str]:
+    async def _classify_facts(
+        self, facts: list[dict[str, Any]]
+    ) -> dict[str, CarePlanDraftSelection]:
         """Let the model classify fixed evidence; it cannot author an instruction."""
         return await classify_facts(facts)
 
@@ -1325,7 +1330,12 @@ class CarePlanService:
         return conflicts
 
     def _item_from_fact(
-        self, fact: dict[str, Any], *, category: str, conflict: dict[str, Any]
+        self,
+        fact: dict[str, Any],
+        *,
+        category: str,
+        conflict: dict[str, Any],
+        kind: ScheduleKind = ScheduleKind.ROUTINE,
     ) -> dict[str, Any]:
         value = cast(dict[str, Any], fact.get("value") or {})
         fact_type = str(fact["fact_type"])
@@ -1374,6 +1384,8 @@ class CarePlanService:
             "title": title,
             "instructions": instructions,
             "frequency": frequency,
+            # Absent means routine, so only a non-routine kind is stored.
+            "schedule": {} if kind is ScheduleKind.ROUTINE else {"kind": kind.value},
             "medication": medication,
             "confidence_score": fact.get("confidence_score"),
             "uncertainty": uncertainty,

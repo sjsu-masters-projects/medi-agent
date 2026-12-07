@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { carePlanChanges, carePlanOverlaps } from "@/components/features/care-plan-changes";
+import { carePlanChanges, carePlanOverlaps, scheduleKind, scheduleKindLabel, type ScheduleKind } from "@/components/features/care-plan-changes";
 import { DocumentSourceViewer } from "@/components/features/document-source-viewer";
 import { EvidenceGlossLine, glossFor, useEvidenceGlosses } from "@/components/features/evidence-gloss";
 import { CarePlanTodayPreviewPanel } from "@/components/features/care-plan-today-preview";
@@ -41,6 +41,12 @@ interface CarePlanPanelProps {
 }
 
 type EditableItem = CarePlanItem & { clinician_confirmed: boolean };
+const KIND_OPTIONS: Record<ScheduleKind, string> = {
+    routine: "Routine (daily tasks and reminders)",
+    as_needed: "As needed (patient logs doses when taken)",
+    ongoing: "Ongoing instruction (nothing to check off)",
+};
+const kindName = (kind: ScheduleKind) => scheduleKindLabel(kind) ?? "Routine";
 type ActiveMedication = CarePlanReviewContext["active_medications"][number];
 const SOURCE_TITLE_REVIEW = "Source title exceeds the draft limit; replace it after reviewing the full evidence.";
 
@@ -484,6 +490,7 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
                 <div className="flex flex-wrap items-center gap-2">
                     <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{item.category}{activePlan && isDraft ? ` · ${changes.get(item.id)}` : ""}</p>
                     {isDraft && overlapping.has(item.id) ? <span className="rounded-md bg-warn-tint px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn-ink">Overlap</span> : null}
+                    {!isDraft && scheduleKindLabel(scheduleKind(item)) ? <span className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted">{scheduleKindLabel(scheduleKind(item))}</span> : null}
                     {item.is_removed ? <span className="rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted">Removed</span> : null}
                 </div>
                 <h3 id={`care-plan-item-${item.id}`} className="break-words text-xl font-semibold leading-snug tracking-[-0.01em] text-ink">{englishTitle(item)}</h3>
@@ -494,7 +501,7 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
             {isDraft && !item.is_removed ? <ItemCrossPlanSection acknowledged={new Set(ackedByItem[item.id] ?? [])} busy={saving} itemId={item.id} onChangeItem={() => focusItemEditor(item.id)}
                 onRemoveItem={() => patchItem(item.id, { is_removed: true })} onResolve={resolveCrossConflict} onRetry={() => void cross.refresh()} review={cross.state.review} status={cross.state.status} unsaved={hasUnsavedChanges} /> : null}
 
-            {changes.get(item.id) === "edited" && previousByFact.get(item.source_fact_id) ? <div className="rounded-xl border border-line bg-surface-2 p-3 text-xs text-ink-2"><p className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">Approved version {activePlan?.version_number} wording</p><p className="mt-1 text-sm">{previousByFact.get(item.source_fact_id)?.title} — {previousByFact.get(item.source_fact_id)?.instructions} · {previousByFact.get(item.source_fact_id)?.frequency}</p></div> : null}
+            {changes.get(item.id) === "edited" && previousByFact.get(item.source_fact_id) ? <div className="rounded-xl border border-line bg-surface-2 p-3 text-xs text-ink-2"><p className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">Approved version {activePlan?.version_number} wording</p><p className="mt-1 text-sm">{previousByFact.get(item.source_fact_id)?.title} — {previousByFact.get(item.source_fact_id)?.instructions} · {previousByFact.get(item.source_fact_id)?.frequency}{previousByFact.get(item.source_fact_id) && scheduleKind(previousByFact.get(item.source_fact_id)!) !== scheduleKind(item) ? ` · ${kindName(scheduleKind(previousByFact.get(item.source_fact_id)!))}` : ""}</p></div> : null}
 
             {overlapPeers.length ? <div className="space-y-3">
                 <div className="grid gap-3 lg:grid-cols-2">
@@ -523,6 +530,7 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
                     onChange={(locale, field, value) => editWording(item, locale, field, value)}
                     onTranslate={(fromLocale) => void translate(item, fromLocale)}
                     onWriteManually={(sourceLocale) => writeManually(item, sourceLocale)} />
+                <label className="block text-xs font-semibold text-ink-2">Schedule type<select className={fieldClass} value={scheduleKind(item)} onChange={(event) => patchItem(item.id, { schedule: { ...item.schedule, kind: event.target.value as ScheduleKind } })}>{(Object.keys(KIND_OPTIONS) as ScheduleKind[]).map((kind) => <option key={kind} value={kind}>{KIND_OPTIONS[kind]}</option>)}</select></label>
             </div> : <ApprovedWording item={item} patientLocale={patientLocale} />}
 
             {isDraft && item.category === "medication" && !item.is_removed ? <div className="space-y-3 rounded-xl border border-line bg-surface p-3.5 text-sm text-ink-2">
@@ -591,7 +599,7 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
                     <div className="flex flex-wrap gap-x-5 gap-y-1">
                         <details className="ma-disclosure"><summary className="min-h-8 py-1 font-medium text-primary">Documents linked to proposed items ({sourceDocuments.length})</summary>
                             {sourceDocuments.length ? <ul className="mt-1.5 space-y-1 pl-6 text-ink-2">{sourceDocuments.map(([id, source]) => <li className="flex min-w-0 items-start gap-1.5" key={id}><SourceFileIcon className="mt-px" name={source.file_name} /><span className="min-w-0 break-all">{sourceDocumentLabel(source)}</span></li>)}</ul> : <p className="mt-1 pl-6">No source document is linked to these items.</p>}</details>
-                        {activePlan ? <details className="ma-disclosure"><summary className="min-h-8 py-1 font-medium text-primary">View currently approved version {activePlan.version_number}</summary><ul className="mt-1 list-disc space-y-0.5 pl-9 text-ink-2">{activePlan.items.filter((item) => !item.is_removed).map((item) => <li key={item.id}>{englishTitle(item)} · {item.frequency}</li>)}</ul></details> : null}
+                        {activePlan ? <details className="ma-disclosure"><summary className="min-h-8 py-1 font-medium text-primary">View currently approved version {activePlan.version_number}</summary><ul className="mt-1 list-disc space-y-0.5 pl-9 text-ink-2">{activePlan.items.filter((item) => !item.is_removed).map((item) => <li key={item.id}>{englishTitle(item)} · {item.frequency}{scheduleKindLabel(scheduleKind(item)) ? ` · ${scheduleKindLabel(scheduleKind(item))}` : ""}</li>)}</ul></details> : null}
                     </div>
                 </div> : null}
                 {plan.status === "approved" && generation && generation.status !== "completed" ? <div className="flex items-start gap-3 rounded-xl border border-primary-line bg-primary-tint px-4 py-3 text-sm text-ink-2">
@@ -704,7 +712,7 @@ export function CarePlanPanel({ patientId, onPublished, scope }: CarePlanPanelPr
             <section className="rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
                 <h3 className="font-semibold text-ink">Proposed publication summary</h3>
                 <p className="mt-1 text-sm text-muted">Retained plan instructions are listed below. Use Preview Today to include existing activities and patient reminder settings.</p>
-                <details className="ma-disclosure mt-2"><summary className="min-h-9 py-1 text-sm font-medium text-ink-2">Review retained instructions ({items.filter((item) => !item.is_removed).length})</summary><ul className="mt-2 list-disc space-y-1 pl-9 text-sm text-ink-2">{items.filter((item) => !item.is_removed).map((item) => <li key={item.id}>{englishTitle(item)}{englishTitle(item).trim().replace(/\s+/g, " ") === (item.wording?.["en-US"]?.instructions?.trim().replace(/\s+/g, " ") || item.instructions.trim().replace(/\s+/g, " ")) ? "" : ` — ${item.wording?.["en-US"]?.instructions?.trim() || item.instructions}`} · {item.wording?.["en-US"]?.frequency?.trim() || item.frequency}{item.category === "medication" ? ` · ${medicationText(item.medication.decision) || "no medication decision"}` : ""}</li>)}</ul></details>
+                <details className="ma-disclosure mt-2"><summary className="min-h-9 py-1 text-sm font-medium text-ink-2">Review retained instructions ({items.filter((item) => !item.is_removed).length})</summary><ul className="mt-2 list-disc space-y-1 pl-9 text-sm text-ink-2">{items.filter((item) => !item.is_removed).map((item) => <li key={item.id}>{englishTitle(item)}{englishTitle(item).trim().replace(/\s+/g, " ") === (item.wording?.["en-US"]?.instructions?.trim().replace(/\s+/g, " ") || item.instructions.trim().replace(/\s+/g, " ")) ? "" : ` — ${item.wording?.["en-US"]?.instructions?.trim() || item.instructions}`} · {item.wording?.["en-US"]?.frequency?.trim() || item.frequency}{scheduleKindLabel(scheduleKind(item)) ? ` · ${scheduleKindLabel(scheduleKind(item))}` : ""}{item.category === "medication" ? ` · ${medicationText(item.medication.decision) || "no medication decision"}` : ""}</li>)}</ul></details>
             </section>
         </div> : null}
 

@@ -13,6 +13,7 @@ from supabase import Client
 
 from app.core.exceptions import NotFoundError, ValidationError
 from app.db.supabase_execute import execute_async
+from app.models.care_plan import ScheduleKind, schedule_kind
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +144,9 @@ def normalize_supported_frequency(frequency: str) -> str:
     return value
 
 
+AS_NEEDED_GUIDANCE_TEXT = "As-needed items should not create automatic reminders by default."
+
+
 def is_as_needed(frequency: str) -> bool:
     """True for an as-needed (PRN) frequency, in English or the supported Spanish wording."""
     value = normalize_supported_frequency(frequency)
@@ -166,7 +170,7 @@ def infer_frequency_guidance(frequency: str) -> dict[str, Any]:
             "supports_automatic_reminders": False,
             "recommended_times_per_day": 0,
             "recommended_days_per_week": None,
-            "guidance_text": "As-needed items should not create automatic reminders by default.",
+            "guidance_text": AS_NEEDED_GUIDANCE_TEXT,
         }
     if re.search(
         r"\b(after|before|following|each|every)\b.*\b(session|exercise|walking|activity|event)\b",
@@ -272,9 +276,33 @@ def infer_frequency_guidance(frequency: str) -> dict[str, Any]:
     }
 
 
-def schedule_matches_frequency(schedule: dict[str, Any], frequency: str) -> bool:
+ONGOING_GUIDANCE_TEXT = "This is an ongoing instruction. It doesn't need a reminder."
+
+
+def guidance_for(frequency: str, kind: ScheduleKind = ScheduleKind.ROUTINE) -> dict[str, Any]:
+    """Reminder guidance for an item: its stored kind decides, else the frequency text."""
+    if kind is ScheduleKind.ONGOING:
+        return {
+            "supports_automatic_reminders": False,
+            "recommended_times_per_day": 0,
+            "recommended_days_per_week": None,
+            "guidance_text": ONGOING_GUIDANCE_TEXT,
+        }
+    if kind is ScheduleKind.AS_NEEDED:
+        return {
+            "supports_automatic_reminders": False,
+            "recommended_times_per_day": 0,
+            "recommended_days_per_week": None,
+            "guidance_text": AS_NEEDED_GUIDANCE_TEXT,
+        }
+    return infer_frequency_guidance(frequency)
+
+
+def schedule_matches_frequency(
+    schedule: dict[str, Any], frequency: str, kind: ScheduleKind = ScheduleKind.ROUTINE
+) -> bool:
     """Fail closed when a stored reminder no longer matches the current instruction."""
-    guidance = infer_frequency_guidance(frequency)
+    guidance = guidance_for(frequency, kind)
     if not schedule.get("is_enabled", True) or not guidance["supports_automatic_reminders"]:
         return False
     try:
@@ -371,11 +399,14 @@ class ReminderScheduleService:
         schedule_map = await self.get_schedule_map_for_patient(patient_id)
         provider_by_team = await self._get_provider_name_map(patient_id)
         medications, obligations = await self._get_active_targets(patient_id)
+        kinds = await self._get_schedule_kinds([*medications, *obligations])
 
         targets: list[dict[str, Any]] = []
         for medication in medications:
             schedule = schedule_map.get(("medication", str(medication["id"])))
-            guidance = infer_frequency_guidance(str(medication.get("frequency") or ""))
+            guidance = guidance_for(
+                str(medication.get("frequency") or ""), self._kind_of(medication, kinds)
+            )
             targets.append(
                 {
                     "target_type": "medication",
@@ -391,7 +422,9 @@ class ReminderScheduleService:
 
         for obligation in obligations:
             schedule = schedule_map.get(("obligation", str(obligation["id"])))
-            guidance = infer_frequency_guidance(str(obligation.get("frequency") or ""))
+            guidance = guidance_for(
+                str(obligation.get("frequency") or ""), self._kind_of(obligation, kinds)
+            )
             targets.append(
                 {
                     "target_type": "obligation",
@@ -426,11 +459,12 @@ class ReminderScheduleService:
         if not times_of_day:
             raise ValidationError("Add at least one reminder time")
         days_of_week = normalize_days_of_week(list(payload.get("days_of_week") or DAY_ORDER))
-        guidance = infer_frequency_guidance(str(target.get("frequency") or ""))
+        kind = self._kind_of(target, await self._get_schedule_kinds([target]))
+        guidance = guidance_for(str(target.get("frequency") or ""), kind)
         if payload.get("is_enabled", True):
             if not guidance["supports_automatic_reminders"]:
                 raise ValidationError(
-                    "As-needed, activity-based, or unclear instructions cannot be converted into a routine schedule"
+                    "As-needed, ongoing, activity-based, or unclear instructions cannot be converted into a routine schedule"
                 )
             expected_times = guidance["recommended_times_per_day"]
             expected_days = guidance["recommended_days_per_week"]
@@ -445,6 +479,7 @@ class ReminderScheduleService:
             if not schedule_matches_frequency(
                 {"times_of_day": times_of_day, "days_of_week": days_of_week},
                 str(target.get("frequency") or ""),
+                kind,
             ):
                 raise ValidationError(
                     "Reminder times must preserve the care instruction's interval"
@@ -564,7 +599,7 @@ class ReminderScheduleService:
                 db.table("medications")
                 .select(
                     "id, name, dosage, frequency, instructions, patient_wording, "
-                    "prescribed_by_care_team_id, is_active"
+                    "prescribed_by_care_team_id, care_plan_item_id, is_active"
                 )
                 .eq("patient_id", patient_id)
                 .eq("is_active", True)
@@ -579,7 +614,7 @@ class ReminderScheduleService:
                 db.table("obligations")
                 .select(
                     "id, description, notes, frequency, patient_wording, "
-                    "set_by_care_team_id, is_active"
+                    "set_by_care_team_id, care_plan_item_id, is_active"
                 )
                 .eq("patient_id", patient_id)
                 .eq("is_active", True)
@@ -589,6 +624,25 @@ class ReminderScheduleService:
             retry_transient=True,
         )
         return list(meds_response.data or []), list(obligations_response.data or [])
+
+    async def _get_schedule_kinds(self, targets: list[dict[str, Any]]) -> dict[str, ScheduleKind]:
+        """The stored kind of each target's linked plan item, in one query."""
+        item_ids = sorted(
+            {str(t["care_plan_item_id"]) for t in targets if t.get("care_plan_item_id")}
+        )
+        if not item_ids:
+            return {}
+        response = await execute_async(
+            self,
+            lambda db: db.table("care_plan_items").select("id, schedule").in_("id", item_ids),
+            operation="fetch care plan item kinds for reminders",
+            retry_transient=True,
+        )
+        return {str(row["id"]): schedule_kind(row.get("schedule")) for row in response.data or []}
+
+    @staticmethod
+    def _kind_of(target: dict[str, Any], kinds: dict[str, ScheduleKind]) -> ScheduleKind:
+        return kinds.get(str(target.get("care_plan_item_id")), ScheduleKind.ROUTINE)
 
     async def _assert_target_belongs_to_patient(
         self, patient_id: str, target_type: str, target_id: str
@@ -600,7 +654,7 @@ class ReminderScheduleService:
             self,
             lambda db: (
                 db.table(table)
-                .select("id, frequency")
+                .select("id, frequency, care_plan_item_id")
                 .eq("id", target_id)
                 .eq("patient_id", patient_id)
                 .eq("is_active", True)

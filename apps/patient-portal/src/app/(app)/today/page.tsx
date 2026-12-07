@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { getTodayCopy, getTodayErrorMessage, type TodayCopy } from "@/content/today-copy";
 import { useInitialPatientLocale } from "@/contexts/patient-locale-context";
 import { resolveVisitsTimezone } from "@/content/visits-copy";
-import { AsNeededRow, TodayTaskContent, TodayTaskRow } from "@/components/features/today-presentation";
+import { AsNeededRow, StandingInstructionRow, TodayTaskContent, TodayTaskRow } from "@/components/features/today-presentation";
 import { Icon } from "@/components/ui/icons";
 import { IconTile } from "@/components/ui/list";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -126,17 +126,18 @@ export default function TodayPage() {
 
     const displayName = profile?.firstName ?? "";
     const avatarInitial = displayName.charAt(0).toUpperCase() || "?";
-    // As-needed medicines are not daily tasks: they never count toward "x of y" or the progress bar.
-    const asNeededAll = tasks.filter((task) => task.asNeeded);
-    const dailyTasks = tasks.filter((task) => !task.asNeeded);
-    const completedLabel = asNeededAll.length === 0
+    // As-needed medicines and ongoing instructions are not daily tasks: they never count toward "x of y" or the progress bar.
+    const isDaily = (task: FeedTask) => !task.asNeeded && !task.standingInstruction;
+    const dailyTasks = tasks.filter(isDaily);
+    const completedLabel = dailyTasks.length === tasks.length
         ? copy.completed(summary.completed, summary.total || tasks.length)
         : copy.completed(dailyTasks.filter((task) => task.status === FeedTaskStatus.COMPLETED).length, dailyTasks.length);
     // Keep feed order and the existing eligibility rules; the hero is only a presentation choice.
     const filterAvailable = showOwner && careTeamFilter !== "all" && careTeamFilters.some((option) => (option.care_team_id ?? "unowned") === careTeamFilter);
     const filteredTasks = filterAvailable ? tasks.filter((task) => taskMatchesFilter(task, careTeamFilter)) : tasks;
-    const visibleTasks = filteredTasks.filter((task) => !task.asNeeded);
+    const visibleTasks = filteredTasks.filter(isDaily);
     const asNeededTasks = filteredTasks.filter((task) => task.asNeeded);
+    const standingTasks = filteredTasks.filter((task) => task.standingInstruction && !task.asNeeded);
     const nextTask = completion?.task ?? visibleTasks.find((task) => {
         const status = mapTaskStatus(task, now);
         return status === "active" || status === "missed";
@@ -234,7 +235,7 @@ export default function TodayPage() {
 
             <section aria-label={copy.progress} className="px-[22px] pt-4">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
-                    {dailyTasks.length === 0 && asNeededAll.length > 0 ? null : <p className="font-medium text-ink-2">{completedLabel}</p>}
+                    {dailyTasks.length === 0 && tasks.length > 0 ? null : <p className="font-medium text-ink-2">{completedLabel}</p>}
                     {adherenceStats.currentStreakDays > 0 ? <p className="inline-flex items-center gap-1 text-brand-ink"><span aria-hidden="true" className="h-1 w-1 rounded-full bg-brand" />{copy.streak(adherenceStats.currentStreakDays)}</p> : null}
                     <div className="ml-auto flex items-center gap-1">
                         {nextReminder ? <p>{spanish ? "Próximo recordatorio" : "Next reminder"} <span className="font-mono text-ink-2">{formatTimeLabel(locale, copy, nextReminder.scheduledTime)}</span></p> : null}
@@ -274,6 +275,13 @@ export default function TodayPage() {
                     <p className="px-[22px] pb-2 text-[13px] text-muted">{copy.asNeededHelp}</p>
                     <ul className="mx-4 overflow-hidden rounded-[22px] bg-surface [&>li+li]:border-t [&>li+li]:border-line">
                         {asNeededTasks.map((task) => <AsNeededRow key={task.id} task={task} copy={copy} disabled={disabled} onDetails={() => setDetailsId(task.id)} onLog={() => void logDose(task)} lastLogged={lastLoggedLabel(task)} showOwner={showOwner} />)}
+                    </ul>
+                </section> : null}
+                {standingTasks.length > 0 ? <section aria-label={copy.keepInMind}>
+                    <h2 className="px-[22px] text-[15px] font-semibold text-ink">{copy.keepInMind}</h2>
+                    <p className="px-[22px] pb-2 text-[13px] text-muted">{copy.keepInMindHelp}</p>
+                    <ul className="mx-4 overflow-hidden rounded-[22px] bg-surface [&>li+li]:border-t [&>li+li]:border-line">
+                        {standingTasks.map((task) => <StandingInstructionRow key={task.id} task={task} copy={copy} onDetails={() => setDetailsId(task.id)} showOwner={showOwner} />)}
                     </ul>
                 </section> : null}
                 <div className="px-4">

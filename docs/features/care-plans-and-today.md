@@ -76,7 +76,12 @@ review, publish and follow up.
     named clinical weekdays (patient-chosen times never change them). Today and dispatch
     ignore a stored schedule that no longer matches the current frequency; an unscheduled
     item is available, not due now. A profile timezone change leaves existing per-item
-    timezones alone.
+    timezones alone. Each plan item stores a schedule type in `schedule.kind` (`routine`,
+    `as_needed`, `ongoing`; absent is routine): generation proposes it and the clinician
+    confirms it in the draft. As-needed items appear under Today's "As needed" with "Log a
+    dose"; ongoing instructions appear under "Keep in mind" with nothing to check off.
+    Neither counts toward daily progress or takes reminders. The stored type decides,
+    never the frequency wording.
 14. `taken` and `completed` both count as responses; a future dose stays upcoming until its
     absolute time; empty allergies read "Not documented". The Today preview is read-only,
     unavailable while edits are unsaved or any blocker stands, and not an exact feed;

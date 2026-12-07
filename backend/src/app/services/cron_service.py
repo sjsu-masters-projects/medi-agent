@@ -16,6 +16,7 @@ from supabase import Client
 from app.core.exceptions import ValidationError
 from app.core.job_logging import JobRunLog
 from app.db.supabase_execute import execute_async
+from app.models.care_plan import ScheduleKind, schedule_kind
 from app.services.activity_grouping import norm_text
 from app.services.email_service import EmailDeliveryService
 from app.services.feed_service import FeedService
@@ -406,6 +407,8 @@ class CronService:
             [str(row["target_id"]) for row in schedules if row.get("target_type") == "obligation"]
         )
 
+        await self._attach_schedule_kinds([*medication_map.values(), *obligation_map.values()])
+
         candidate_rows: list[dict[str, Any]] = []
         for schedule in schedules:
             target_map = (
@@ -417,7 +420,9 @@ class CronService:
                 # still enabled but must not remind anyone.
                 summary["skipped_inactive_target"] += 1
                 continue
-            if not schedule_matches_frequency(schedule, str(target.get("frequency") or "")):
+            if not schedule_matches_frequency(
+                schedule, str(target.get("frequency") or ""), target["schedule_kind"]
+            ):
                 summary["skipped_frequency_mismatch"] += 1
                 continue
             candidate_rows.extend(
@@ -727,13 +732,32 @@ class CronService:
         response = await execute_async(
             self,
             lambda db: db.table("medications")
-            .select("id, name, dosage, instructions, frequency")
+            .select("id, name, dosage, instructions, frequency, care_plan_item_id")
             .in_("id", target_ids)
             .eq("is_active", True),
             operation="fetch medication reminder display data",
             retry_transient=True,
         )
         return {str(row["id"]): row for row in list(response.data or [])}
+
+    async def _attach_schedule_kinds(self, targets: list[dict[str, Any]]) -> None:
+        """Set each target's stored care-plan schedule kind; routine without a plan item."""
+        item_ids = sorted(
+            {str(t["care_plan_item_id"]) for t in targets if t.get("care_plan_item_id")}
+        )
+        kinds: dict[str, ScheduleKind] = {}
+        if item_ids:
+            response = await execute_async(
+                self,
+                lambda db: db.table("care_plan_items").select("id, schedule").in_("id", item_ids),
+                operation="fetch care plan item kinds for reminders",
+                retry_transient=True,
+            )
+            kinds = {str(r["id"]): schedule_kind(r.get("schedule")) for r in response.data or []}
+        for target in targets:
+            target["schedule_kind"] = kinds.get(
+                str(target.get("care_plan_item_id")), ScheduleKind.ROUTINE
+            )
 
     async def _fetch_obligation_display_map(
         self, target_ids: list[str]
@@ -743,7 +767,7 @@ class CronService:
         response = await execute_async(
             self,
             lambda db: db.table("obligations")
-            .select("id, description, notes, frequency")
+            .select("id, description, notes, frequency, care_plan_item_id")
             .in_("id", target_ids)
             .eq("is_active", True),
             operation="fetch obligation reminder display data",
@@ -826,7 +850,11 @@ class CronService:
             medication_map if schedule.get("target_type") == "medication" else obligation_map
         )
         target = target_map.get(str(schedule.get("target_id"))) or {}
-        if not schedule_matches_frequency(schedule, str(target.get("frequency") or "")):
+        if not schedule_matches_frequency(
+            schedule,
+            str(target.get("frequency") or ""),
+            target.get("schedule_kind", ScheduleKind.ROUTINE),
+        ):
             return []
         timezone_name = str(schedule.get("timezone") or "UTC")
         tz = ZoneInfo(timezone_name)

@@ -15,7 +15,12 @@ from pydantic import ValidationError as PydanticValidationError
 
 from app.adk.background_generation import generate_for_workload
 from app.adk.registry import Workload
-from app.models.care_plan import CarePlanCategory, CarePlanDraftProposal
+from app.models.care_plan import (
+    CarePlanCategory,
+    CarePlanDraftProposal,
+    CarePlanDraftSelection,
+    ScheduleKind,
+)
 from app.services.care_plan_prompts import CARE_PLAN_DRAFT_SYSTEM, CARE_PLAN_DRAFT_USER
 
 
@@ -71,6 +76,11 @@ def response_schema() -> dict[str, Any]:
                             "type": "string",
                             "enum": [category.value for category in CarePlanCategory],
                         },
+                        # Optional: a missing value is treated as routine.
+                        "schedule_kind": {
+                            "type": "string",
+                            "enum": [kind.value for kind in ScheduleKind],
+                        },
                     },
                     "required": ["source_fact_id", "category"],
                 },
@@ -82,7 +92,7 @@ def response_schema() -> dict[str, Any]:
 
 async def classify_facts(
     facts: list[dict[str, Any]], *, record_telemetry: bool = True
-) -> dict[str, str]:
+) -> dict[str, CarePlanDraftSelection]:
     """Use the production route and validate at most two model responses."""
     schema = response_schema()
     for repair in (False, True):
@@ -95,7 +105,7 @@ async def classify_facts(
             record_telemetry=record_telemetry,
         )
         try:
-            return validate_response(response.text, facts)
+            return validate_selections(response.text, facts)
         except CarePlanClassificationError as error:
             if repair:
                 error.diagnostics["repair_attempted"] = 1
@@ -104,6 +114,16 @@ async def classify_facts(
 
 
 def validate_response(response_text: str, facts: list[dict[str, Any]]) -> dict[str, str]:
+    """The validated category for each fact id."""
+    return {
+        fact_id: selection.category.value
+        for fact_id, selection in validate_selections(response_text, facts).items()
+    }
+
+
+def validate_selections(
+    response_text: str, facts: list[dict[str, Any]]
+) -> dict[str, CarePlanDraftSelection]:
     """Validate schema and evidence-preserving semantics without retaining model text."""
     try:
         proposal = CarePlanDraftProposal.model_validate_json(response_text)
@@ -155,4 +175,4 @@ def validate_response(response_text: str, facts: list[dict[str, Any]]) -> dict[s
                 "obligation_category_mismatch_count": obligation_mismatch_count,
             },
         )
-    return categories
+    return {str(item.source_fact_id): item for item in proposal.items}

@@ -11,6 +11,7 @@ from app.services.care_plan_classification import (
     prompt_for_facts,
     response_schema,
     validate_response,
+    validate_selections,
 )
 
 FACTS = [
@@ -83,3 +84,37 @@ def test_native_schema_uses_the_supported_inline_dialect() -> None:
         "source_fact_id",
         "category",
     ]
+
+
+def _response(**second: str) -> str:
+    return json.dumps(
+        {
+            "items": [
+                {"source_fact_id": FACTS[0]["id"], "category": "medication", **second},
+                {"source_fact_id": FACTS[1]["id"], "category": "monitoring"},
+            ]
+        }
+    )
+
+
+def test_schedule_kind_is_read_and_defaults_to_routine_when_missing() -> None:
+    selections = validate_selections(_response(schedule_kind="as_needed"), FACTS)
+
+    assert selections[FACTS[0]["id"]].schedule_kind == "as_needed"
+    assert selections[FACTS[1]["id"]].schedule_kind == "routine"
+    assert validate_response(_response(schedule_kind="as_needed"), FACTS) == {
+        FACTS[0]["id"]: "medication",
+        FACTS[1]["id"]: "monitoring",
+    }
+
+
+def test_unknown_schedule_kind_is_a_schema_failure() -> None:
+    with pytest.raises(CarePlanClassificationError, match="schema_invalid"):
+        validate_selections(_response(schedule_kind="sometimes"), FACTS)
+
+
+def test_schema_offers_schedule_kind_but_does_not_require_it() -> None:
+    item = response_schema()["properties"]["items"]["items"]
+
+    assert item["properties"]["schedule_kind"]["enum"] == ["routine", "as_needed", "ongoing"]
+    assert "schedule_kind" not in item["required"]

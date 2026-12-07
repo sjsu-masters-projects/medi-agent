@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from app.models.care_plan import CarePlanDraftSelection
 from app.models.clinical_fact import SourceArtifactType
 from app.models.generation import (
     GenerationErrorCode,
@@ -56,8 +57,11 @@ async def test_oversized_title_does_not_fail_the_generation_batch() -> None:
     facts = _facts()
     facts[1]["value"]["description"] = "x" * 338
     service._plan_facts = MagicMock(return_value=facts)
-    service._select_categories = AsyncMock(
-        return_value={str(MEDICATION_FACT_ID): "medication", str(MONITORING_FACT_ID): "monitoring"}
+    service._classify_facts = AsyncMock(
+        return_value={
+            str(MEDICATION_FACT_ID): _selection(MEDICATION_FACT_ID, "medication"),
+            str(MONITORING_FACT_ID): _selection(MONITORING_FACT_ID, "monitoring"),
+        }
     )
     service._open_draft = MagicMock(return_value={"id": str(UUID(int=303))})
     # Translation runs after the atomic write; its own tests cover it.
@@ -84,10 +88,10 @@ async def test_missing_frequency_commits_a_cited_blocker_without_inventing_wordi
     facts = _facts()
     facts[1]["value"].pop("frequency")
     service._plan_facts = MagicMock(return_value=facts)
-    service._select_categories = AsyncMock(
+    service._classify_facts = AsyncMock(
         return_value={
-            str(MEDICATION_FACT_ID): "medication",
-            str(MONITORING_FACT_ID): "monitoring",
+            str(MEDICATION_FACT_ID): _selection(MEDICATION_FACT_ID, "medication"),
+            str(MONITORING_FACT_ID): _selection(MONITORING_FACT_ID, "monitoring"),
         }
     )
     service._open_draft = MagicMock(return_value={"id": str(UUID(int=303))})
@@ -120,6 +124,12 @@ async def test_source_contract_failure_has_a_safe_nonretryable_code() -> None:
     assert counts["care_plans_failed"] == 1
     assert service._finish_request.call_args.kwargs["failure"] == "source_fields_incomplete"
     service._retry.assert_not_called()
+
+
+def _selection(fact_id: UUID, category: str, kind: str = "routine") -> CarePlanDraftSelection:
+    return CarePlanDraftSelection.model_validate(
+        {"source_fact_id": fact_id, "category": category, "schedule_kind": kind}
+    )
 
 
 def _facts() -> list[dict[str, object]]:
@@ -186,9 +196,9 @@ async def test_draft_selector_accepts_only_complete_fixed_fact_classification(
     generate = AsyncMock(return_value=response)
     monkeypatch.setattr(care_plan_classification, "generate_for_workload", generate)
 
-    selected = await CarePlanService(MagicMock())._select_categories(_facts())
+    selected = await CarePlanService(MagicMock())._classify_facts(_facts())
 
-    assert selected == {
+    assert {key: value.category.value for key, value in selected.items()} == {
         str(MEDICATION_FACT_ID): "medication",
         str(MONITORING_FACT_ID): "monitoring",
     }
@@ -217,7 +227,7 @@ async def test_draft_selector_rejects_an_invented_or_missing_fact_id(
     monkeypatch.setattr(care_plan_classification, "generate_for_workload", generate)
 
     with pytest.raises(ValueError, match="fact_selection_mismatch"):
-        await CarePlanService(MagicMock())._select_categories(_facts())
+        await CarePlanService(MagicMock())._classify_facts(_facts())
 
     assert generate.await_count == 2
 
@@ -243,7 +253,8 @@ async def test_draft_selector_repairs_one_semantic_contract_failure(
     )
     monkeypatch.setattr(care_plan_classification, "generate_for_workload", generate)
 
-    assert await CarePlanService(MagicMock())._select_categories(_facts()) == {
+    selected = await CarePlanService(MagicMock())._classify_facts(_facts())
+    assert {key: value.category.value for key, value in selected.items()} == {
         str(MEDICATION_FACT_ID): "medication",
         str(MONITORING_FACT_ID): "monitoring",
     }
@@ -438,6 +449,58 @@ def test_incomplete_removed_item_can_be_submitted_without_fabrication() -> None:
         is_removed=True,
     )
     assert item.instructions == item.frequency == ""
+
+
+@pytest.mark.parametrize("schedule", [{}, {"start_date": "2026-11-01"}, {"kind": "routine"}])
+@pytest.mark.parametrize("kind", ["routine", "as_needed", "ongoing"])
+def test_item_update_accepts_each_kind_and_keeps_other_schedule_keys(schedule, kind) -> None:
+    from app.models.care_plan import CarePlanItemUpdate
+
+    stored = {**schedule, "kind": kind} if kind != "routine" else dict(schedule)
+    item = CarePlanItemUpdate(
+        id=MONITORING_FACT_ID, title="Walk", instructions="Walk", frequency="daily", schedule=stored
+    )
+    assert item.schedule == stored
+
+
+@pytest.mark.parametrize("bad", ["sometimes", "", None, 3, "AS_NEEDED"])
+def test_item_update_rejects_a_present_but_unknown_kind(bad) -> None:
+    from pydantic import ValidationError as PydanticValidationError
+
+    from app.models.care_plan import CarePlanItemUpdate
+
+    with pytest.raises(PydanticValidationError):
+        CarePlanItemUpdate(
+            id=MONITORING_FACT_ID,
+            title="Walk",
+            instructions="Walk",
+            frequency="daily",
+            schedule={"kind": bad},
+        )
+
+
+@pytest.mark.asyncio
+async def test_generation_stores_the_selected_kind_in_the_item_schedule() -> None:
+    service = CarePlanService(MagicMock())
+    service._plan_facts = MagicMock(return_value=_facts())
+    service._classify_facts = AsyncMock(
+        return_value={
+            str(MEDICATION_FACT_ID): _selection(MEDICATION_FACT_ID, "medication", "as_needed"),
+            str(MONITORING_FACT_ID): _selection(MONITORING_FACT_ID, "monitoring", "ongoing"),
+        }
+    )
+    service._open_draft = MagicMock(return_value={"id": str(UUID(int=303))})
+    service._draft_missing_translations = AsyncMock(return_value={})
+    await service._generate(
+        {
+            "patient_id": str(UUID(int=302)),
+            "care_plan_id": str(UUID(int=304)),
+            "request_id": str(UUID(int=301)),
+            "source_watermark": "2026-10-01T23:00:00Z",
+        }
+    )
+    items = service.db.rpc.call_args.args[1]["p_items"]
+    assert [item["schedule"] for item in items] == [{"kind": "as_needed"}, {"kind": "ongoing"}]
 
 
 def test_legacy_obligation_payload_stages_a_provenance_backed_draft(

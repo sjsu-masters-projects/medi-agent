@@ -80,4 +80,19 @@ describe("proposed Today preview", () => {
         await waitFor(() => expect(screen.getByRole("button", { name: "Preview Today" })).toBeDisabled());
         expect(screen.queryByText("Legacy medication")).not.toBeInTheDocument();
     });
+
+    it("groups as-needed and standing tasks apart from routine ones", async () => {
+        const task = { id: "t", name: "x", description: null, frequency: "daily", status: "pending" as const, scheduled_at: null, requires_schedule_configuration: false, care_plan: null };
+        vi.mocked(fetchCarePlanTodayPreview).mockResolvedValue({ ...preview, feed: { ...preview.feed, tasks: [
+            { ...task, id: "1", name: "Metformin" },
+            { ...task, id: "2", name: "Acetaminophen", as_needed: true },
+            { ...task, id: "3", name: "Avoid ibuprofen", standing_instruction: true },
+        ] } });
+        render(<CarePlanTodayPreviewPanel patientId="patient" planId="plan" disabled={false} />);
+        fireEvent.click(screen.getByRole("button", { name: "Preview Today" }));
+        const asNeeded = (await screen.findByRole("heading", { name: "As needed" })).parentElement as HTMLElement;
+        expect(asNeeded).toHaveTextContent("Acetaminophen");
+        expect(screen.getByRole("heading", { name: "Keep in mind" }).parentElement).toHaveTextContent("Avoid ibuprofen");
+        expect(asNeeded).not.toHaveTextContent("Metformin");
+    });
 });

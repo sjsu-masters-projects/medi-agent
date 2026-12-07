@@ -513,6 +513,43 @@ describe("CarePlanPanel", () => {
         await waitFor(() => expect(translateClinicianCarePlanItem).toHaveBeenCalledWith("patient-1", "plan-1", "item-1", "en-US"));
     });
 
+    it("sets the schedule type while keeping other schedule keys and the wording check", async () => {
+        const item = { id: "item-1", source_fact_id: "fact-1", category: "movement", schedule: { start_date: "2026-10-01" }, medication: {},
+            uncertainty: [], conflict: {}, is_removed: false, ...verified("Walk", "Walk 20 minutes", "daily") };
+        const plan = { id: "plan-1", patient_id: "patient-1", version_number: 2, status: "draft" as const, items: [item] };
+        vi.mocked(fetchClinicianCarePlanReviewContext).mockResolvedValue({ latest: plan, active: null, patient_locale: "en-US", active_medications: [] });
+        vi.mocked(fetchClinicianCarePlanGeneration).mockResolvedValue(null);
+        vi.mocked(fetchBackTranslation).mockResolvedValue({ back_translation: { title: "Walk", instructions: "Walk 20 minutes", frequency: "daily" }, guards: { numbers_match: true, medication_names_match: true } });
+        vi.mocked(updateClinicianCarePlan).mockResolvedValue(plan);
+        render(<CarePlanPanel patientId="patient-1" />);
+        const select = await screen.findByLabelText("Schedule type");
+        expect(select).toHaveValue("routine");
+        fireEvent.change(select, { target: { value: "as_needed" } });
+        expect(select).toHaveValue("as_needed");
+        fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+        await waitFor(() => expect(updateClinicianCarePlan).toHaveBeenCalledWith("patient-1", "plan-1", [expect.objectContaining({
+            schedule: { start_date: "2026-10-01", kind: "as_needed" }, wording_verified: true,
+        })]));
+    });
+    it("labels as-needed and ongoing items on an approved plan, and routine items not at all", async () => {
+        const base = { category: "medication", medication: {}, uncertainty: [], conflict: {}, is_removed: false, frequency: "daily" };
+        const plan = { id: "approved", patient_id: "p", version_number: 1, status: "approved" as const, items: [
+            { ...base, id: "a", title: "Metformin", instructions: "With dinner", schedule: {} },
+            { ...base, id: "b", title: "Acetaminophen", instructions: "For pain", schedule: { kind: "as_needed" } },
+            { ...base, id: "c", title: "Avoid ibuprofen", instructions: "Do not take", schedule: { kind: "ongoing" } },
+        ] };
+        vi.mocked(fetchClinicianCarePlanReviewContext).mockResolvedValue({ latest: plan, active: plan, patient_locale: "en-US", active_medications: [] });
+        vi.mocked(fetchClinicianCarePlanGeneration).mockResolvedValue(null);
+        render(<CarePlanPanel patientId="p" />);
+        expect((await screen.findAllByText("Acetaminophen")).length).toBeGreaterThan(0);
+        expect(screen.queryByText("As needed")).not.toBeInTheDocument();
+        fireEvent.click(screen.getAllByText("Acetaminophen")[0]);
+        expect(await screen.findByText("As needed")).toBeInTheDocument();
+        fireEvent.click(screen.getAllByText("Avoid ibuprofen")[0]);
+        expect(await screen.findByText("Ongoing instruction")).toBeInTheDocument();
+        expect(screen.queryByText("As needed")).not.toBeInTheDocument();
+    });
+
     it.each([
         ["failed guards", () => vi.mocked(fetchBackTranslation).mockResolvedValue({ back_translation: { title: "Walk", instructions: "Walk 30 minutes", frequency: "daily" }, guards: { numbers_match: false, medication_names_match: true } }), "Numbers or medication names differ — fix the Spanish"],
         ["an unavailable back-translation", () => vi.mocked(fetchBackTranslation).mockRejectedValue(new Error("down")), "Back-translation unavailable — retry"],

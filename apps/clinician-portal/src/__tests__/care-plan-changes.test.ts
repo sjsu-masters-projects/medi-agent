@@ -18,6 +18,11 @@ describe("carePlanChanges", () => {
     it("flags differing cadence on identical wording without combining schedules", () => {
         expect(carePlanOverlaps([item("one", "a"), item("two", "b", {frequency: "weekly"}), item("three", "c", {schedule: {event: "after dinner"}})]).get("one")).toEqual(["two"]);
     });
+    it("counts a changed schedule type as an edit, but not an absent kind versus routine", () => {
+        const active: CarePlanVersion = {id: "v1", patient_id: "p", version_number: 1, status: "approved", items: [item("old", "fact")]};
+        expect(carePlanChanges([item("new", "fact", {schedule: {kind: "as_needed"}})], active).get("new")).toBe("edited");
+        expect(carePlanChanges([item("new", "fact", {schedule: {kind: "routine"}})], active).get("new")).toBe("carried forward");
+    });
     it("keeps translated equivalent sources grouped until explicit removal", () => {
         const first = item("one", "a", {overlapping_item_ids: ["two"]});
         const second = item("two", "b", {instructions: "Caminar 20 minutos"});

@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.feed import TodayFeedResponse
 
@@ -30,6 +30,28 @@ class CarePlanCategory(StrEnum):
     OTHER = "other"
 
 
+class ScheduleKind(StrEnum):
+    """How an item is followed; stored as ``schedule.kind`` on the care-plan item.
+
+    routine: scheduled daily tasks and reminders (the default when absent).
+    as_needed: taken or done only when needed (PRN); never counted as missed.
+    ongoing: a standing instruction such as "avoid ibuprofen"; nothing to check off.
+    """
+
+    ROUTINE = "routine"
+    AS_NEEDED = "as_needed"
+    ONGOING = "ongoing"
+
+
+def schedule_kind(schedule: dict[str, Any] | None) -> ScheduleKind:
+    """The stored kind of a care-plan item's schedule; routine when absent or unknown."""
+    value = (schedule or {}).get("kind")
+    try:
+        return ScheduleKind(str(value)) if value else ScheduleKind.ROUTINE
+    except ValueError:
+        return ScheduleKind.ROUTINE
+
+
 class CarePlanDraftSelection(BaseModel):
     """A model-selected category for one already-grounded source fact.
 
@@ -39,6 +61,8 @@ class CarePlanDraftSelection(BaseModel):
 
     source_fact_id: UUID
     category: CarePlanCategory
+    # Optional so older or partial responses still validate; absent means routine.
+    schedule_kind: ScheduleKind = ScheduleKind.ROUTINE
 
 
 class CarePlanDraftProposal(BaseModel):
@@ -75,6 +99,13 @@ class CarePlanItemUpdate(BaseModel):
     # Needed only when an item has no recorded source language yet (translation failed
     # and the clinician writes the other language); ignored once one is recorded.
     source_locale: PatientLocale | None = None
+
+    @field_validator("schedule")
+    @classmethod
+    def _known_schedule_kind(cls, schedule: dict[str, Any]) -> dict[str, Any]:
+        if "kind" in schedule and schedule["kind"] not in {kind.value for kind in ScheduleKind}:
+            raise ValueError("schedule.kind must be routine, as_needed or ongoing")
+        return schedule
 
 
 class CarePlanTranslationRequest(BaseModel):

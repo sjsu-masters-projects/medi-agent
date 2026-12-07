@@ -649,37 +649,92 @@ async def test_get_today_with_timezone(feed_service, mock_supabase_client):
     assert mock_table.lt.call_count == 1
 
 
-# ── as_needed classification ──────────────────────────────────
+# ── schedule kind flags ───────────────────────────────────────
 
 
-@pytest.mark.parametrize("locale", ["en-US", "es-MX"])
-def test_feed_marks_prn_medicine_as_needed_and_daily_not(feed_service, locale):
+def _kind_snapshot(kinds):
+    """One obligation per kind (None = no plan item); returns the snapshot and obligations."""
     from app.services.feed_service import FeedSnapshot
 
-    prn_frequency = "Every 6 hours as needed" if locale == "en-US" else "según sea necesario"
-    meds = [
-        {
-            "id": str(uuid4()),
-            "name": "Acetaminophen",
-            "dosage": "500 mg",
-            "frequency": prn_frequency,
-        },
-        {"id": str(uuid4()), "name": "Metformin", "dosage": "500 mg", "frequency": "twice daily"},
-    ]
+    plan_items = {}
+    obligations = []
+    for kind in kinds:
+        row = {"id": str(uuid4()), "description": f"Item {kind}", "frequency": "daily"}
+        if kind != "no_item":
+            item_id = str(uuid4())
+            schedule = {} if kind == "absent" else {"kind": kind}
+            plan_items[item_id] = {
+                "category": "activity",
+                "version_number": 1,
+                "schedule": schedule,
+            }
+            row["care_plan_item_id"] = item_id
+        obligations.append(row)
+    snapshot = FeedSnapshot(
+        target_date=date(2026, 10, 8),
+        timezone="UTC",
+        medications=[],
+        obligations=obligations,
+        plan_items=plan_items,
+        locale="en-US",
+    )
+    return snapshot, obligations
+
+
+@pytest.mark.parametrize(
+    ("kind", "as_needed", "standing"),
+    [
+        ("as_needed", True, False),
+        ("ongoing", False, True),
+        ("routine", False, False),
+        ("absent", False, False),
+        ("bogus", False, False),
+        ("no_item", False, False),
+    ],
+)
+def test_feed_flags_come_from_the_plan_item_kind(feed_service, kind, as_needed, standing):
+    snapshot, obligations = _kind_snapshot([kind])
+    task = feed_service.render_snapshot(snapshot)["tasks"][0]
+    assert task["as_needed"] is as_needed
+    assert task["standing_instruction"] is standing
+
+
+def test_feed_ignores_frequency_wording_without_a_kind(feed_service):
+    from app.services.feed_service import FeedSnapshot
+
     obligations = [
-        {"id": str(uuid4()), "description": "Stretch", "frequency": prn_frequency},
-        {"id": str(uuid4()), "description": "Walk", "frequency": "daily"},
+        {"id": str(uuid4()), "description": "Stretch", "frequency": "Every 6 hours as needed"},
+        {"id": str(uuid4()), "description": "Avoid ibuprofen", "frequency": "Always"},
     ]
     snapshot = FeedSnapshot(
         target_date=date(2026, 10, 8),
         timezone="UTC",
-        medications=meds,
+        medications=[],
         obligations=obligations,
         plan_items={},
-        locale=locale,
+        locale="en-US",
     )
-    tasks = {t["target_id"]: t for t in feed_service.render_snapshot(snapshot)["tasks"]}
-    assert tasks[meds[0]["id"]]["as_needed"] is True
-    assert tasks[meds[1]["id"]]["as_needed"] is False
-    assert tasks[obligations[0]["id"]]["as_needed"] is True
-    assert tasks[obligations[1]["id"]]["as_needed"] is False
+    for task in feed_service.render_snapshot(snapshot)["tasks"]:
+        assert task["as_needed"] is False
+        assert task["standing_instruction"] is False
+
+
+def test_ongoing_item_with_a_stored_reminder_makes_no_scheduled_tasks(feed_service):
+    snapshot, obligations = _kind_snapshot(["ongoing"])
+    snapshot.reminders[("obligation", obligations[0]["id"])] = {
+        "is_enabled": True,
+        "timezone": "UTC",
+        "times_of_day": ["08:00:00"],
+        "days_of_week": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+        ],
+    }
+    task = feed_service.render_snapshot(snapshot)["tasks"][0]
+    assert task["id"].endswith(":unscheduled")
+    assert task["requires_schedule_configuration"] is False

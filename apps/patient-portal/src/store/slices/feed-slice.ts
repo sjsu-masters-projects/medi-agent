@@ -31,6 +31,8 @@ interface ApiFeedTask {
     requiresScheduleConfiguration?: boolean;
     as_needed?: boolean;
     asNeeded?: boolean;
+    standing_instruction?: boolean;
+    standingInstruction?: boolean;
     content_locale?: string | null;
     provider?: ApiFeedProvider | null;
     care_plan_item_id?: string | null;
@@ -102,6 +104,7 @@ function mapApiTask(task: ApiFeedTask): FeedTask {
     return {
         completedAt: task.completedAt ?? task.completed_at ?? undefined,
         asNeeded: Boolean(task.asNeeded ?? task.as_needed ?? false),
+        standingInstruction: Boolean(task.standingInstruction ?? task.standing_instruction ?? false),
         carePlanItemId: task.carePlanItemId ?? task.care_plan_item_id ?? undefined,
         contentLocale: task.content_locale === "en-US" || task.content_locale === "es-MX" ? task.content_locale : undefined,
         carePlan: task.care_plan

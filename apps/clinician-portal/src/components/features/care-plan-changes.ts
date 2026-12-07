@@ -2,6 +2,19 @@ import type { CarePlanItem, CarePlanVersion } from "@/services/clinicians";
 
 export type CarePlanChange = "new evidence" | "edited" | "carried forward" | "removed";
 
+export type ScheduleKind = "routine" | "as_needed" | "ongoing";
+
+/** A missing or unknown stored kind means a routine item. */
+export function scheduleKind(item: Pick<CarePlanItem, "schedule">): ScheduleKind {
+    const kind = item.schedule?.kind;
+    return kind === "as_needed" || kind === "ongoing" ? kind : "routine";
+}
+
+/** Label for a non-routine kind; routine items show nothing extra. */
+export function scheduleKindLabel(kind: ScheduleKind): string | null {
+    return kind === "as_needed" ? "As needed" : kind === "ongoing" ? "Ongoing instruction" : null;
+}
+
 /** Exact wording or same medication name is a review group, not equivalence proof. */
 export function carePlanOverlaps(items: CarePlanItem[]): Map<string, string[]> {
     const active = items.filter((item) => !item.is_removed);
@@ -23,7 +36,7 @@ function itemContents(item: CarePlanItem) {
         title: item.title,
         instructions: item.instructions,
         frequency: item.frequency,
-        schedule: item.schedule,
+        schedule: { ...item.schedule, kind: scheduleKind(item) },
         medication,
     });
 }

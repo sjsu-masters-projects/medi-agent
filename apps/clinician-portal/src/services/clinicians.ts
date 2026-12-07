@@ -1737,6 +1737,8 @@ export interface CarePlanTodayPreview {
             status: "pending" | "completed" | "skipped" | "missed";
             scheduled_at: string | null;
             requires_schedule_configuration: boolean;
+            as_needed?: boolean;
+            standing_instruction?: boolean;
             care_plan: { version_number: number; category: string } | null;
         }>;
     };

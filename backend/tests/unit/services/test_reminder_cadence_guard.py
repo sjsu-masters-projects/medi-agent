@@ -3,9 +3,11 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.core.exceptions import ValidationError
+from app.models.care_plan import ScheduleKind
 from app.services.reminder_schedule_service import (
     DAY_ORDER,
     ReminderScheduleService,
+    guidance_for,
     infer_frequency_guidance,
     schedule_matches_frequency,
 )
@@ -247,3 +249,106 @@ def test_is_as_needed_false(frequency):
     from app.services.reminder_schedule_service import is_as_needed
 
     assert is_as_needed(frequency) is False
+
+
+ONGOING_TEXT = "This is an ongoing instruction. It doesn't need a reminder."
+
+
+@pytest.mark.parametrize("frequency", ["", "twice daily", "Always", "as needed"])
+def test_guidance_for_ongoing_ignores_frequency_text(frequency):
+    guidance = guidance_for(frequency, ScheduleKind.ONGOING)
+    assert guidance == {
+        "supports_automatic_reminders": False,
+        "recommended_times_per_day": 0,
+        "recommended_days_per_week": None,
+        "guidance_text": ONGOING_TEXT,
+    }
+
+
+@pytest.mark.parametrize("frequency", ["", "twice daily", "Always"])
+def test_guidance_for_as_needed_ignores_frequency_text(frequency):
+    guidance = guidance_for(frequency, ScheduleKind.AS_NEEDED)
+    assert guidance["supports_automatic_reminders"] is False
+    assert guidance["recommended_times_per_day"] == 0
+    assert guidance["guidance_text"] == infer_frequency_guidance("as needed")["guidance_text"]
+
+
+@pytest.mark.parametrize("frequency", ["twice daily", "Always", "as needed", ""])
+def test_guidance_for_routine_is_the_frequency_guidance(frequency):
+    assert guidance_for(frequency) == infer_frequency_guidance(frequency)
+    assert guidance_for(frequency, ScheduleKind.ROUTINE) == infer_frequency_guidance(frequency)
+
+
+def test_a_stored_reminder_does_not_match_an_ongoing_or_as_needed_item():
+    schedule = {"times_of_day": ["08:00", "20:00"], "days_of_week": DAY_ORDER}
+    assert schedule_matches_frequency(schedule, "twice daily")
+    assert not schedule_matches_frequency(schedule, "twice daily", ScheduleKind.ONGOING)
+    assert not schedule_matches_frequency(schedule, "twice daily", ScheduleKind.AS_NEEDED)
+
+
+def _service_with_kinds(monkeypatch, rows):
+    service = ReminderScheduleService(MagicMock())
+    execute = AsyncMock(return_value=MagicMock(data=rows))
+    monkeypatch.setattr("app.services.reminder_schedule_service.execute_async", execute)
+    return service, execute
+
+
+@pytest.mark.asyncio
+async def test_list_targets_uses_stored_kind_in_one_item_query(monkeypatch):
+    meds = [
+        {
+            "id": "m1",
+            "name": "A",
+            "dosage": "1",
+            "frequency": "twice daily",
+            "care_plan_item_id": "i1",
+        },
+        {
+            "id": "m2",
+            "name": "B",
+            "dosage": "1",
+            "frequency": "twice daily",
+            "care_plan_item_id": None,
+        },
+    ]
+    obls = [
+        {
+            "id": "o1",
+            "description": "Avoid ibuprofen",
+            "frequency": "daily",
+            "care_plan_item_id": "i2",
+        }
+    ]
+    service, execute = _service_with_kinds(
+        monkeypatch,
+        [
+            {"id": "i1", "schedule": {"kind": "ongoing"}},
+            {"id": "i2", "schedule": {"kind": "bogus"}},
+        ],
+    )
+    service._get_patient = AsyncMock(return_value={"preferred_language": "en-US"})
+    service.get_schedule_map_for_patient = AsyncMock(return_value={})
+    service._get_provider_name_map = AsyncMock(return_value={})
+    service._get_active_targets = AsyncMock(return_value=(meds, obls))
+    targets = {t["target_id"]: t for t in await service.list_targets_for_patient("p")}
+    assert targets["m1"]["guidance"]["guidance_text"] == ONGOING_TEXT
+    assert targets["m2"]["guidance"]["supports_automatic_reminders"] is True
+    assert targets["o1"]["guidance"]["supports_automatic_reminders"] is True
+    execute.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["ongoing", "as_needed"])
+async def test_saving_a_reminder_for_a_non_routine_item_is_rejected(monkeypatch, kind):
+    service, execute = _service_with_kinds(monkeypatch, [{"id": "i1", "schedule": {"kind": kind}}])
+    service._assert_target_belongs_to_patient = AsyncMock(
+        return_value={"id": "t", "frequency": "twice daily", "care_plan_item_id": "i1"}
+    )
+    with pytest.raises(ValidationError):
+        await service.upsert_schedule(
+            "p",
+            "obligation",
+            "t",
+            {"timezone": "UTC", "days_of_week": DAY_ORDER, "times_of_day": ["08:00", "20:00"]},
+        )
+    execute.assert_awaited_once()
