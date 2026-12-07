@@ -164,9 +164,22 @@ class HandoffSummaryBuilder:
 
     @staticmethod
     def _recorded_by(row: dict[str, Any], recorders: dict[str, dict[str, Any]]) -> str:
+        """Who recorded the row, for its source label.
+
+        The database stores ``recorded_by`` as a snapshot object (``clinician_name``,
+        ``clinic_name``, ...; ``{}`` when no team recorded it). A plain name is also accepted,
+        and the live care-team list fills whatever the snapshot leaves out.
+        """
         team = recorders.get(str(row.get("recorded_by_care_team_id"))) or {}
-        name = row.get("recorded_by") or team.get("clinician_name")
-        parts = [p for p in (name, team.get("clinic_name")) if p]
+        recorded = row.get("recorded_by")
+        snapshot = recorded if isinstance(recorded, dict) else {"clinician_name": recorded}
+
+        def text(value: Any) -> str | None:
+            return value.strip() if isinstance(value, str) and value.strip() else None
+
+        name = text(snapshot.get("clinician_name")) or text(team.get("clinician_name"))
+        clinic = text(snapshot.get("clinic_name")) or text(team.get("clinic_name"))
+        parts = [part for part in (name, clinic) if part]
         return "Recorded by " + ", ".join(parts) if parts else "Recording team not recorded"
 
     def _core_items(

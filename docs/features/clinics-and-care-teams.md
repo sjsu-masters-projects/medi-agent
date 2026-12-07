@@ -81,7 +81,9 @@ bounded patient timeline and care-team ownership; there is no separate event sto
    30-day adherence (shared activities plus the author team's) and confirmed symptoms; open
    medication-safety reviews by the author's team (unreviewed ones are not copied); the
    link's upcoming visits; newest 8 timeline events, private conversations excluded. Each
-   line has a source chip. Failures log only the section name and exception type.
+   line has a source chip. Failures log only the section name and exception type. The
+   recording team on a shared-record line comes from the row's `recorded_by` snapshot object
+   (clinician and clinic name), filled from the patient's care-team list when it is empty.
 3. A summary belongs to one care-team link and its author. The database re-checks the
    actor's active link; missing, another team's and another patient's summaries answer
    alike (`42501`, HTTP 404). An unassigned clinician gets an audited 403.

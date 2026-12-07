@@ -211,7 +211,13 @@ def shared_core(params: dict[str, Any]) -> dict[str, Any]:
                 "name": "Lisinopril",
                 "dosage": "10 mg",
                 "frequency": "daily",
-                "recorded_by": "Elena Park",
+                # The real database shape: a snapshot object, never a plain name (F9).
+                "recorded_by": {
+                    "care_team_id": TEAM,
+                    "clinician_name": "Elena Park",
+                    "specialty": "cardiology",
+                    "clinic_name": "Valley",
+                },
                 "recorded_by_care_team_id": TEAM,
             }
         ],
@@ -221,10 +227,19 @@ def shared_core(params: dict[str, Any]) -> dict[str, Any]:
                 "allergen": "Penicillin",
                 "reaction": "Rash",
                 "severity": "moderate",
+                "recorded_by": {"care_team_id": OTHER_TEAM, "clinician_name": "Omar Synthetic"},
                 "recorded_by_care_team_id": OTHER_TEAM,
             }
         ],
-        "conditions": [{"id": f"{ID}91", "name": "Hypertension", "recorded_by_care_team_id": TEAM}],
+        "conditions": [
+            {
+                "id": f"{ID}91",
+                "name": "Hypertension",
+                # The column default: an empty object, so the care-team list fills the label.
+                "recorded_by": {},
+                "recorded_by_care_team_id": TEAM,
+            }
+        ],
         "some_conditions_private": True,
         "care_teams": [
             {"care_team_id": TEAM, "clinician_name": "Elena Park", "clinic_name": "Valley"},
@@ -367,6 +382,48 @@ async def test_every_line_names_its_source_and_recording_team() -> None:
         if i.id.startswith("allergies")
     )
     assert "Omar Synthetic" in allergy.source.label and "Elsewhere" in allergy.source.label
+
+
+@pytest.mark.asyncio
+async def test_the_shared_record_reads_the_real_database_shape_of_recorded_by() -> None:
+    """F9: ``recorded_by`` is a JSON object in the database; the section must not fail on it."""
+    sections = by_key(await build(make_db()))
+    assert sections["shared_core"].status == "available"
+    labels = {
+        i.id.split("-")[0]: i.source.label
+        for i in sections["shared_core"].items
+        if i.id != "conditions-private-marker"
+    }
+    assert labels["medications"] == "Recorded by Elena Park, Valley"
+    assert labels["allergies"] == "Recorded by Omar Synthetic, Elsewhere"
+    # An empty snapshot falls back to the care team's own display.
+    assert labels["conditions"] == "Recorded by Elena Park, Valley"
+
+
+@pytest.mark.parametrize(
+    ("recorded_by", "expected"),
+    [
+        (
+            {"clinician_name": "Ada Lovelace", "clinic_name": "North"},
+            "Recorded by Ada Lovelace, North",
+        ),
+        ({"clinician_name": "Ada Lovelace"}, "Recorded by Ada Lovelace, Valley"),
+        ({}, "Recorded by Elena Park, Valley"),
+        (None, "Recorded by Elena Park, Valley"),
+        ("Grace Hopper", "Recorded by Grace Hopper, Valley"),
+        ({"clinician_name": 7, "clinic_name": ["x"]}, "Recorded by Elena Park, Valley"),
+    ],
+)
+def test_recorded_by_accepts_every_stored_shape(recorded_by: Any, expected: str) -> None:
+    row = {"recorded_by": recorded_by, "recorded_by_care_team_id": TEAM}
+    teams = {TEAM: {"care_team_id": TEAM, "clinician_name": "Elena Park", "clinic_name": "Valley"}}
+    assert HandoffSummaryBuilder._recorded_by(row, teams) == expected
+
+
+def test_recorded_by_without_any_team_says_so() -> None:
+    assert HandoffSummaryBuilder._recorded_by({"recorded_by": {}}, {}) == (
+        "Recording team not recorded"
+    )
 
 
 @pytest.mark.asyncio
