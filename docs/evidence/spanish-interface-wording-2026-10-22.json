@@ -6,9 +6,9 @@
   "evidence": "spanish-interface-wording-2026-10-22.md",
   "snapshot": {
     "row_count": 697,
-    "pairs_sha256": "017fea382098102083ee5febcfd9d8efd7fc50c42853167f60a99a9fb9fccfdd",
+    "pairs_sha256": "5ca95a5af8b2fadd0f83759ae0eecff8643fe444c1bea6efe7f013835c4fa27c",
     "source_sha256": {
-      "apps/patient-portal/src/content/chat-copy.ts": "68a36cfc9b2fd6a4724fb0f60b3f29ae0f66d83bc367d332363db6192af39d9a",
+      "apps/patient-portal/src/content/chat-copy.ts": "df304664da5b8b6e1e4d8090d2dac3afce3c6b5576422f1c259026c9d0391ab9",
       "apps/patient-portal/src/content/care-team-copy.ts": "043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9",
       "apps/patient-portal/src/content/symptom-history-copy.ts": "ba6a78638dd125919467d021b4a3cc35168937b84dee74c4c523353309a4f02e",
       "apps/patient-portal/src/content/visits-copy.ts": "f757d83730909d6a74f3ec372db59a018d9c522e7b351680042f53e4e3efca41",
