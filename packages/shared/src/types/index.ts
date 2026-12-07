@@ -789,7 +789,7 @@ export interface SymptomIntake {
     preview?: { schema_version: string; answers: Record<string, IntakeAnswer>;
         context: { purpose: string; version: string; medications: Array<Record<string, unknown>>;
             facts: Array<Record<string, unknown>>; excerpts: Array<Record<string, unknown>> };
-        summary: string; source_message_id: string; session_id: string;
+        summary: string; products_from_list_only?: boolean; source_message_id: string; session_id: string;
         selection?: Record<string, { state: "not_asked" | "not_applicable"; reason: string }> } | null;
     confirmed_report_id?: string | null;
     safety?: { response_text: string; safety_rule: string; rule_version: string };

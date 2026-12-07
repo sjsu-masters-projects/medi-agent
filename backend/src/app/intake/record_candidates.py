@@ -50,13 +50,18 @@ async def active_medications(
     return cast(list[dict[str, Any]], result.data or [])
 
 
-def _parts(medication: dict[str, Any], locale: str) -> dict[str, str]:
-    spanish = locale == "es-MX"
+def display_frequency(medication: dict[str, Any], locale: str) -> str:
+    """Reviewed wording for the locale, else a recognised phrase translated, else the record."""
     wording = cast(dict[str, Any], medication.get("patient_wording") or {}).get(locale) or {}
     raw = str(medication.get("frequency") or "").strip()
-    frequency = str(wording.get("frequency") or "").strip() or (
+    return str(wording.get("frequency") or "").strip() or (
         localized_frequency(raw, locale) or raw if raw else ""
     )
+
+
+def _parts(medication: dict[str, Any], locale: str) -> dict[str, str]:
+    spanish = locale == "es-MX"
+    frequency = display_frequency(medication, locale)
     route = _ROUTES.get(str(medication.get("route") or ""))
     parts = {
         "name": str(medication.get("name") or "").strip(),
