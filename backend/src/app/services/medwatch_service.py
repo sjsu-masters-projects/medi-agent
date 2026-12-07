@@ -71,6 +71,7 @@ from app.services.medwatch_3500.legacy import (
     match_route,
     past_date,
     split_dose,
+    split_strength,
     upgrade_legacy_form,
 )
 from app.services.medwatch_3500.pdf import render_form_3500
@@ -448,6 +449,11 @@ def _prefill_product(
         record("dose_unit")
     elif dosage:
         legacy["medication.dosage"] = dosage
+    strength = split_strength(dosage) if dosage else None
+    if strength:
+        product["strength"], product["strength_unit"] = strength
+        record("strength")
+        record("strength_unit")
     for key, matcher, other in (
         ("frequency", match_frequency, "frequency_other"),
         ("route", match_route, "route_other"),
