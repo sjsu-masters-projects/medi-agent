@@ -221,6 +221,10 @@ class TestTheFloor:
             "took an extra dose",
             "tomé una o dos tabletas de más",
             "I took one or two tablets too many",
+            "tomé una o dos tabletas extra",
+            "me tomé una o dos pastillas extra",
+            "tomé 1 o 2 dosis extra",
+            "I took one or two extra tablets",
         ],
     )
     def test_two_unit_overdose_reports_still_fire_near_dose_ranges(self, message: str) -> None:

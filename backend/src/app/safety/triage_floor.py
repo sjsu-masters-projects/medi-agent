@@ -167,7 +167,7 @@ _MEDICATION_ERROR_PATTERNS = _BASE_MEDICATION_ERROR_PATTERNS + (
 # sentence still trips on "too many", "de más", "por error" and the like.
 _PRESCRIBED_DOSE_RANGE = re.compile(
     r"(?:\b(?:una?|uno|1|one)\s+(?:o|a|or|to)|\b1\s*-)\s*"
-    r"(?:two|dos)\s+(?:pills|tablets|capsules|doses|pastillas|tabletas|c[aá]psulas|dosis)\b"
+    r"(?:two|dos)\s+(?P<noun>pills|tablets|capsules|doses|pastillas|tabletas|c[aá]psulas|dosis)\b"
 )
 
 _HELD_OR_STOPPED_MEDICATION_PATTERNS = (
@@ -394,7 +394,7 @@ def contains_medication_error_signal(text: str) -> bool:
     Denials ("I didn't take it twice") and definitions ("what is an overdose?") never
     trip it; everything affirmed or asked as a plan ("can I double my dose?") does.
     """
-    normalized = _PRESCRIBED_DOSE_RANGE.sub(" ", _NOT_REALIZED.sub("", text.lower()))
+    normalized = _PRESCRIBED_DOSE_RANGE.sub(r" \g<noun>", _NOT_REALIZED.sub("", text.lower()))
     if _first_person_reports(normalized, _MEDICATION_ERROR_PATTERNS):
         return True
     return any(
