@@ -257,3 +257,24 @@ def test_b6_row_prints_test_colon_result_as_entered_with_ranges_and_date_apart()
     assert values[by_path["section_b.tests[0].high_range"]] == "200"
     assert values[by_path["section_b.tests[1].test"]] == "TSH: 2.1 mIU/L"
     assert " and " not in mapped[by_path["section_b.tests[0].test"]]
+
+
+def test_unused_suspect_product_2_leaves_every_field_and_ongoing_box_blank() -> None:
+    form = full_form(0).model_copy(deep=True)
+    form.section_d.product_1.ongoing = "yes"
+    form.section_d.product_2 = None
+    reader = _open(render_form_3500(form, DRAFT_ID))
+    values = _terminal_values(reader)
+    original = _terminal_values(_open(load_template().pdf_bytes))
+    xfa = dict(_datasets_leaves(reader))
+    product_2 = [e for e in FIELD_MAP if e.model_path.startswith("section_d.product_2.")]
+    assert any(e.label == "Therapy ongoing: No" for e in product_2)
+    for entry in product_2:
+        assert values[entry.acroform] in ("", None, "/Off"), entry.acroform
+        assert original[entry.acroform] in ("", None, "/Off"), entry.acroform
+        assert xfa[entry.xfa.removeprefix("xfa:data/topmostSubform/")] in ("", "0"), entry.xfa
+    by_label = {
+        e.label: e.acroform for e in FIELD_MAP if e.model_path.startswith("section_d.product_1.")
+    }
+    assert values[by_label["Therapy ongoing: Yes"]] == "/1"
+    assert values[by_label["Therapy ongoing: No"]] == "/Off"
