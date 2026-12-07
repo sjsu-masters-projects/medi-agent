@@ -6,7 +6,7 @@
   "evidence": "spanish-interface-wording-2026-10-22.md",
   "snapshot": {
     "row_count": 700,
-    "pairs_sha256": "dac4fffcfd6bebd558edce49d24a279a22ef2a36917fb35213d3c37e23e45932",
+    "pairs_sha256": "f0cd456033bf8b02f15fe17e59d22be50447943ce95804edd47b74bd7c0f7650",
     "source_sha256": {
       "apps/patient-portal/src/content/chat-copy.ts": "df304664da5b8b6e1e4d8090d2dac3afce3c6b5576422f1c259026c9d0391ab9",
       "apps/patient-portal/src/content/care-team-copy.ts": "043b9a1eb79c7803a2f2e581463ac018fbf5917a34dc15713cdc6d8247eaedd9",
@@ -19,7 +19,7 @@
       "apps/patient-portal/src/components/features/nora-conversations.tsx": "017df3a9f82e7ff9eaf1910f08129969133aba6e8cd7e0f03a85558f14a9d3c9",
       "packages/shared/src/utils/care-conversations.ts": "283f87a82d5ba91f6e0430b1a9a37e25f874197105661317a8089f798b6010b5",
       "backend/src/app/services/notification_centre_presentation.py": "41387d20c93bc080df0e7bcfd048e9818c74782678c9533778d917c3ed3f89bd",
-      "backend/src/app/services/symptom_report_presenter.py": "c0149f9785228692c6eee50409ba7eeeb6ad81c70465f4962e60f5d8f6826215",
+      "backend/src/app/services/symptom_report_presenter.py": "90fa383630df1a7abfdc798c3709b249b1c91b4ee79420dd2362b4c7a1b69ba9",
       "backend/src/app/services/appointment_calendar.py": "321826d7839e1e15f867e02cebfc8555c71a95cf9ff030825f5ea4d7ed7bb569",
       "backend/src/app/services/email_service.py": "8ff3f52ed394057bfb4e9121b2fb65523939ec5cc5a18de97b0770a049b328bb"
     }
@@ -59,6 +59,11 @@
     {
       "date": "2026-12-07",
       "scope": "care-team conversation notice: one replaced chat-copy.ts pair (humanOriginal) so the notice matches reviewed translations of care-team replies; no corrections",
+      "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
+    },
+    {
+      "date": "2026-12-07",
+      "scope": "symptom report severity label: one changed symptom_report_presenter.py pair (0 to 10 became 1 to 10 in both languages); no corrections",
       "method": "requester_accepted_model_assisted_bilingual_meaning_and_safety_review"
     },
     {

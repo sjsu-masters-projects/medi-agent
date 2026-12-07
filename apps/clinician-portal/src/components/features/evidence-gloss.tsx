@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icons";
-import { TranslationInfo } from "@/components/ui/translation-note";
+import { TranslationInfo, TranslationUnder } from "@/components/ui/translation-note";
 import { fetchEvidenceGlosses, type EvidenceGloss } from "@/services/clinicians";
 
 /**
@@ -97,6 +97,70 @@ export function useEvidenceGlosses(
     return state.patientId === patientId ? state.glosses : new Map();
 }
 
+/**
+ * Glosses for a work list spanning several patients: one request per patient, one request
+ * at a time, each authorized as that patient's read. Rows render at once in their original
+ * words; a gloss replaces nothing and appears when it arrives.
+ */
+export function useEvidenceGlossesAcross(
+    entries: Array<{ patientId: string; text: string | null | undefined }>,
+): GlossMap {
+    const [glosses, setGlosses] = useState<Map<string, EvidenceGloss>>(new Map());
+    const asked = useRef(new Set<string>());
+
+    const wanted = useMemo(() => {
+        const byPatient = new Map<string, Set<string>>();
+        for (const { patientId, text } of entries) {
+            if (!patientId || !mayNeedGloss(text)) continue;
+            const set = byPatient.get(patientId) ?? new Set<string>();
+            set.add(normaliseExcerpt(text as string));
+            byPatient.set(patientId, set);
+        }
+        return [...byPatient].map(([patientId, texts]) => [patientId, [...texts].sort()] as const).sort();
+    }, [entries]);
+
+    const key = JSON.stringify(wanted);
+    useEffect(() => {
+        const requested = asked.current;
+        const batches = wanted
+            .map(([patientId, texts]) => [patientId, texts.filter((text) => !requested.has(`${patientId}\u0000${text}`))] as const)
+            .filter(([, texts]) => texts.length > 0);
+        if (!batches.length) return;
+        for (const [patientId, texts] of batches) for (const text of texts) requested.add(`${patientId}\u0000${text}`);
+        let alive = true;
+        const answered = new Set<string>();
+        void (async () => {
+            for (const [patientId, texts] of batches) {
+                if (!alive) return;
+                try {
+                    const result = await fetchEvidenceGlosses(patientId, texts);
+                    answered.add(patientId);
+                    if (!alive || !result.glosses.length) continue;
+                    setGlosses((current) => {
+                        const next = new Map(current);
+                        for (const gloss of result.glosses) if (gloss.excerpt) next.set(gloss.excerpt, gloss);
+                        return next;
+                    });
+                } catch {
+                    // The original stays on screen; let a later render ask again.
+                    for (const text of texts) requested.delete(`${patientId}\u0000${text}`);
+                }
+            }
+        })();
+        return () => {
+            alive = false;
+            // Batches not answered yet are asked again by the next run.
+            for (const [patientId, texts] of batches) {
+                if (!answered.has(patientId)) for (const text of texts) requested.delete(`${patientId}\u0000${text}`);
+            }
+        };
+        // `key` stands for `wanted`, which is derived from it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key]);
+
+    return glosses;
+}
+
 /** Find an excerpt's gloss in the map the hook returns. */
 export function glossFor(
     glosses: GlossMap,
@@ -135,4 +199,10 @@ export function EvidenceGlossLine({
             />
         </span>
     );
+}
+
+/** A gloss shown as a labelled "Translated from Spanish" translation under its original. */
+export function GlossUnder({ gloss, detail, className }: { gloss?: EvidenceGloss; detail?: ReactNode; className?: string }) {
+    if (!gloss?.gloss) return null;
+    return <TranslationUnder className={className} detail={detail} modelId={gloss.model_id} status="translated" translation={gloss.gloss} />;
 }

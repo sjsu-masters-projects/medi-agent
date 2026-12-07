@@ -1,8 +1,14 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADRReviewCard } from "@/components/features/adr-review-card";
 import { formatReviewTimestamp } from "@/components/features/review-time";
 import type { ADRReviewEvidence, ADRReviewQueueItem } from "@/services/clinicians";
+
+const mocks = vi.hoisted(() => ({ fetchEvidenceGlosses: vi.fn() }));
+vi.mock("@/services/clinicians", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/services/clinicians")>()),
+    ...mocks,
+}));
 
 const RESPONDED_AT = "2026-10-03T15:30:00Z";
 
@@ -82,6 +88,11 @@ function labelsIn(entry: HTMLElement) {
             .map(() => label),
     );
 }
+
+beforeEach(() => {
+    mocks.fetchEvidenceGlosses.mockReset();
+    mocks.fetchEvidenceGlosses.mockResolvedValue({ glosses: [] });
+});
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -403,5 +414,23 @@ describe("ADR review card replaced clinician answers", () => {
         expect(screen.queryByText(/Earlier clinician answers/)).toBeNull();
         expect(screen.queryByText("Replaced")).toBeNull();
         expect(evidenceEntries(container)).toHaveLength(2);
+    });
+});
+
+describe("ADR case read in English (LOC-003)", () => {
+    it("keeps the Spanish symptom and shows its labelled English beneath", async () => {
+        mocks.fetchEvidenceGlosses.mockResolvedValue({
+            glosses: [{ excerpt_id: "a", excerpt: "Desde hace una semana me duelen mucho los músculos de los muslos", gloss: "For a week my thigh muscles have hurt a lot", model_id: "m" }],
+        });
+        renderCard({ symptom: "Desde hace una semana me duelen mucho los músculos de los muslos" });
+        expect(await screen.findByText("For a week my thigh muscles have hurt a lot")).toHaveAttribute("lang", "en-US");
+        expect(screen.getAllByText("Desde hace una semana me duelen mucho los músculos de los muslos").length).toBeGreaterThan(0);
+        expect(screen.getByText("Translated from Spanish")).toBeInTheDocument();
+        await waitFor(() =>
+            expect(mocks.fetchEvidenceGlosses).toHaveBeenCalledWith(
+                "patient-1",
+                expect.arrayContaining(["Desde hace una semana me duelen mucho los músculos de los muslos"]),
+            ),
+        );
     });
 });

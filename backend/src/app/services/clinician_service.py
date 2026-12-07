@@ -983,6 +983,49 @@ class ClinicianService:
             clinician_id, patient_id, report_id
         )
 
+    async def translate_symptom_report(
+        self, clinician_id: UUID, patient_id: UUID, report_id: UUID
+    ) -> dict[str, Any]:
+        """LOC-003: English beside a Spanish symptom report, on the clinician's request.
+
+        Authorized exactly like reading the report. Glosses are the content-addressed evidence
+        glosses (migration 082): guarded, labelled, never written into the report, and the
+        same Spanish sentence is translated once. At most three model calls run at once.
+        """
+        from app.services.evidence_gloss import EvidenceGlossService, normalise
+        from app.services.symptom_report_presenter import translation_texts
+
+        card = await self._symptom_reports().clinician_card(clinician_id, patient_id, report_id)
+        texts = translation_texts(card)
+        result: dict[str, Any] = {"report_id": str(report_id), "items": []}
+        if not texts:
+            return result
+        medications = await self._active_medication_names(patient_id)
+        glosser = EvidenceGlossService(self.db)
+        limit = asyncio.Semaphore(3)
+
+        async def gloss(text: str) -> dict[str, dict[str, Any]]:
+            async with limit:
+                return await glosser.glosses_for([text], medications, known_spanish=True)
+
+        distinct = list(dict.fromkeys(normalise(text) for text in texts.values()))
+        found = {
+            entry["excerpt"]: entry
+            for batch in await asyncio.gather(*(gloss(text) for text in distinct))
+            for entry in batch.values()
+        }
+        for key, text in texts.items():
+            entry = found.get(normalise(text))
+            result["items"].append(
+                {
+                    "key": key,
+                    "status": "translated" if entry else "unavailable",
+                    "translation": entry["gloss"] if entry else None,
+                    "model_id": entry.get("model_id") if entry else None,
+                }
+            )
+        return result
+
     async def review_symptom_report(
         self,
         clinician_id: UUID,

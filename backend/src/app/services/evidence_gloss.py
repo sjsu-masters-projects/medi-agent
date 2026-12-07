@@ -151,15 +151,25 @@ class EvidenceGlossService:
         self.translations = MessageTranslationService(db)
 
     async def glosses_for(
-        self, excerpts: Sequence[str], protected_terms: Sequence[str] = ()
+        self,
+        excerpts: Sequence[str],
+        protected_terms: Sequence[str] = (),
+        *,
+        known_spanish: bool = False,
     ) -> dict[str, dict[str, Any]]:
         """Gloss the Spanish excerpts among ``excerpts``, reusing anything already stored.
 
         Returns ``{excerpt_id: {gloss, model_id}}`` for excerpts that have a usable gloss.
         An excerpt that is not Spanish, whose gloss failed its guard, or whose last attempt
         failed recently, is simply absent and its original stays on screen alone.
+        ``known_spanish`` skips the word-count guess when the record already says the text is
+        Spanish, as a patient's es-MX symptom answer does; short answers would fail the guess.
         """
-        wanted = {excerpt_id(text): normalise(text) for text in excerpts if needs_gloss(text)}
+        wanted = {
+            excerpt_id(text): normalise(text)
+            for text in excerpts
+            if (normalise(text) if known_spanish else needs_gloss(text))
+        }
         if not wanted:
             return {}
         stored = await self.translations.get_translations_for_messages(

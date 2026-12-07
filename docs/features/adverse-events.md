@@ -183,3 +183,10 @@ split by fixture (see `backend/tests/TESTING_GUIDE.md`). Portals: `npm run lint`
   `/medwatch?assessment=` redirect.
 - Peer and safety review of the answer coverage; reassessment on new evidence beyond patient
   and clinician saves is not built.
+- B5 is pre-filled with the patient's own words, so a Spanish report gives a Spanish
+  narrative on an English form. Clinicians see a labelled English translation under it
+  ([language rule 17](language.md)); pre-filling an English translation instead needs a
+  decision, because it would put machine wording into the filed form. That change would sit
+  in `create_draft` and `build_form_3500` in `services/medwatch_service.py` (translated before
+  the draft RPC, Spanish kept in source evidence) and the B5 field in
+  `medwatch-draft-card.tsx`. Existing drafts would not change.

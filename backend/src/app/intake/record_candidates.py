@@ -27,6 +27,7 @@ _ROUTES = {
     "im": ("Injection into a muscle", "Inyección en el músculo"),
     "subcutaneous": ("Injection under the skin", "Inyección debajo de la piel"),
 }
+_ROUTES_EN = {spanish: english for english, spanish in _ROUTES.values()}
 
 
 async def active_medications(
@@ -70,6 +71,18 @@ def _parts(medication: dict[str, Any], locale: str) -> dict[str, str]:
         "route": route[1 if spanish else 0] if route else "",
     }
     return {key: value for key, value in parts.items() if value}
+
+
+def english_part(part: str) -> str:
+    """The en-US wording of a route or cadence label built here for es-MX, else ``part``.
+
+    Only an exact label this module would have written maps; anything else stays as recorded.
+    """
+    if part in _ROUTES_EN:
+        return _ROUTES_EN[part]
+    if localized_frequency(part, "es-MX") == part:
+        return localized_frequency(part, "en-US") or part
+    return part
 
 
 def label(medication: dict[str, Any], locale: str) -> str:

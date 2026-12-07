@@ -2032,7 +2032,7 @@ export interface SymptomReportAnswer {
     display: string;
     wording: string | null;
     captured_at: string | null;
-    provenance?: "patient_typed" | "patient_spoken" | "patient_message_confirmed" | "record_confirmed" | null;
+    provenance?: "patient_typed" | "patient_spoken" | "patient_selected" | "patient_message_confirmed" | "record_confirmed" | null;
     patient_added?: boolean;
 }
 
@@ -2094,6 +2094,25 @@ const symptomReportPath = (patientId: string, reportId: string) =>
 
 export function fetchSymptomReport(patientId: string, reportId: string): Promise<ClinicianSymptomReport> {
     return apiFetch(symptomReportPath(patientId, reportId));
+}
+
+/** LOC-003: English for one piece of a Spanish report ("symptom", "summary" or a question id). */
+export interface ReportTextTranslation {
+    key: string;
+    status: "translated" | "unavailable";
+    translation: string | null;
+    model_id: string | null;
+}
+
+/**
+ * Ask for English beside a Spanish report. The report itself is never changed; an English
+ * report answers with no items. Repeating the request reuses stored translations.
+ */
+export function translateSymptomReport(
+    patientId: string,
+    reportId: string,
+): Promise<{ report_id: string; items: ReportTextTranslation[] }> {
+    return apiFetch(`${symptomReportPath(patientId, reportId)}/translation`, { method: "POST" });
 }
 
 /** Idempotent per care team: a repeat by the same team returns its existing review. */

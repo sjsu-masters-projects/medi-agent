@@ -23,7 +23,11 @@ class ReportEvent(BaseModel):
 
 
 AnswerProvenance = Literal[
-    "patient_typed", "patient_spoken", "patient_message_confirmed", "record_confirmed"
+    "patient_typed",
+    "patient_spoken",
+    "patient_selected",
+    "patient_message_confirmed",
+    "record_confirmed",
 ]
 
 
@@ -119,3 +123,20 @@ class SymptomReportReview(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     care_team_id: UUID | None = None
+
+
+class ReportTextTranslation(BaseModel):
+    """An English reading aid for one piece of a report's Spanish; the original is the record."""
+
+    key: str  # "symptom", "summary" or a question id
+    status: Literal["translated", "unavailable"]
+    translation: str | None = None
+    model_id: str | None = None
+
+
+class SymptomReportTranslations(BaseModel):
+    """LOC-003: English beside a Spanish report. Empty for an English report."""
+
+    report_id: UUID
+    target_locale: Literal["en-US"] = "en-US"
+    items: list[ReportTextTranslation] = Field(default_factory=list)

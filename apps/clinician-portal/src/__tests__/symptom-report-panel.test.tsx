@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PatientTimeline } from "@/components/features/patient-timeline";
-import { SymptomReportPanel } from "@/components/features/symptom-report-panel";
+import { ConfirmedSummary, SymptomReportPanel } from "@/components/features/symptom-report-panel";
 import {
     fetchPatientTimeline,
     fetchSymptomReport,
     markSymptomReportReviewed,
+    translateSymptomReport,
     type ClinicianSymptomReport,
     type SymptomReportAnswer,
 } from "@/services/clinicians";
@@ -19,6 +20,7 @@ vi.mock("@/services/clinicians", () => ({
     fetchPatientTimeline: vi.fn(),
     fetchSymptomReport: vi.fn(),
     markSymptomReportReviewed: vi.fn(),
+    translateSymptomReport: vi.fn(),
 }));
 
 const base: ClinicianSymptomReport = {
@@ -30,8 +32,8 @@ const base: ClinicianSymptomReport = {
         { kind: "shared_with_care_team", at: "2026-10-20T17:00:01+00:00", actor_name: null, team_label: null },
     ],
     answers: [
-        { question_id: "severity", label: "Intensidad (0 a 10)", state: "answered", display: "6", wording: null, captured_at: null },
-        { question_id: "course", label: "Cómo ha cambiado", state: "unknown", display: "No sé", wording: null, captured_at: null },
+        { question_id: "severity", label: "Severity (1–10)", state: "answered", display: "6", wording: null, captured_at: null },
+        { question_id: "course", label: "How it has changed", state: "unknown", display: "I don’t know", wording: null, captured_at: null },
     ],
     summary: null, flagged_for_adr: false, related_medication_name: null,
     provenance: {
@@ -56,6 +58,7 @@ const otherTeamOnly: ClinicianSymptomReport = {
 beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(fetchCareTeamOptions).mockResolvedValue([]);
+    vi.mocked(translateSymptomReport).mockResolvedValue({ report_id: "report-1", items: [] });
 });
 
 describe("SymptomReportPanel", () => {
@@ -63,8 +66,8 @@ describe("SymptomReportPanel", () => {
         vi.mocked(fetchSymptomReport).mockResolvedValue(base);
         render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
         expect(screen.getByRole("status")).toHaveTextContent("Loading report");
-        await screen.findByText("Intensidad (0 a 10)");
-        expect(screen.getByText("No sé")).toBeInTheDocument();
+        await screen.findByText("Severity (1–10)");
+        expect(screen.getByText("I don’t know")).toBeInTheDocument();
         expect(screen.getByText(/No existing emergency rule matched/)).toBeInTheDocument();
         expect(screen.getByText("message-1")).toBeInTheDocument();
         expect(screen.getByText("Explicit consent recorded at confirmation")).toBeInTheDocument();
@@ -110,7 +113,7 @@ describe("SymptomReportPanel", () => {
     it("shows no source lines or note for legacy answers", async () => {
         vi.mocked(fetchSymptomReport).mockResolvedValue(base);
         render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
-        await screen.findByText("Intensidad (0 a 10)");
+        await screen.findByText("Severity (1–10)");
         expect(screen.queryByText(/Each answer shows where it came from/)).not.toBeInTheDocument();
         expect(screen.queryByText(/Patient typed|Patient spoke|confirmed by patient;?$/)).not.toBeInTheDocument();
     });
@@ -155,7 +158,7 @@ describe("SymptomReportPanel", () => {
         await screen.findByText("Unable to load this report");
         expect(screen.queryByRole("button", { name: "Mark reviewed" })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
-        await waitFor(() => expect(screen.getByText("Intensidad (0 a 10)")).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText("Severity (1–10)")).toBeInTheDocument());
     });
 });
 
@@ -219,7 +222,87 @@ describe("timeline entry point", () => {
         vi.mocked(fetchSymptomReport).mockResolvedValue(base);
         render(<PatientTimeline patientId="patient-1" />);
         fireEvent.click(await screen.findByRole("button", { name: /Open structured report/ }));
-        await screen.findByText("Intensidad (0 a 10)");
+        await screen.findByText("Severity (1–10)");
         expect(fetchSymptomReport).toHaveBeenCalledWith("patient-1", "report-1");
+    });
+});
+
+describe("Spanish report read in English (LOC-003)", () => {
+    const spanish: ClinicianSymptomReport = {
+        ...base,
+        answers: [
+            { question_id: "location", label: "Where", state: "answered", display: "Cabeza", wording: null, captured_at: null, provenance: "patient_typed" },
+            { question_id: "onset", label: "When it started", state: "answered", display: "Hace dos días", wording: null, captured_at: null },
+            { question_id: "severity", label: "Severity (1–10)", state: "answered", display: "6", wording: null, captured_at: null, provenance: "patient_selected" },
+        ],
+    };
+
+    it("keeps each Spanish answer and shows its labelled English beneath", async () => {
+        vi.mocked(fetchSymptomReport).mockResolvedValue(spanish);
+        vi.mocked(translateSymptomReport).mockResolvedValue({
+            report_id: "report-1",
+            items: [
+                { key: "symptom", status: "translated", translation: "Dizziness", model_id: "model-x" },
+                { key: "location", status: "translated", translation: "Head", model_id: "model-x" },
+                { key: "onset", status: "unavailable", translation: null, model_id: null },
+            ],
+        });
+        render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        await screen.findByText("Head");
+        expect(screen.getByText("Where")).toBeInTheDocument();
+        expect(screen.getByText("Cabeza")).toHaveAttribute("lang", "es-MX");
+        expect(screen.getByText("Head")).toHaveAttribute("lang", "en-US");
+        expect(screen.getByText("Mareo")).toBeInTheDocument();
+        expect(screen.getByText("Dizziness")).toBeInTheDocument();
+        expect(screen.getAllByText("Translated from Spanish")).toHaveLength(2);
+        expect(screen.getAllByRole("button", { name: /About this translation/ })).toHaveLength(2);
+        expect(screen.getByText("Hace dos días")).toBeInTheDocument();
+        expect(screen.getByText("Translation unavailable; the original Spanish is shown.")).toBeInTheDocument();
+        expect(screen.getByText("Severity (1–10)")).toBeInTheDocument();
+        expect(screen.getByText("Patient selected")).toBeInTheDocument();
+        expect(translateSymptomReport).toHaveBeenCalledWith("patient-1", "report-1");
+    });
+
+    it("says it is translating, and keeps the original when the request fails", async () => {
+        vi.mocked(fetchSymptomReport).mockResolvedValue(spanish);
+        let reject!: (error: Error) => void;
+        vi.mocked(translateSymptomReport).mockReturnValue(new Promise((_resolve, fail) => { reject = fail; }));
+        render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        await screen.findByText("Translating…");
+        expect(screen.getByText("Cabeza")).toBeInTheDocument();
+        reject(new Error("down"));
+        await screen.findByText("Translation unavailable; the original Spanish is shown.");
+        expect(screen.getByText("Cabeza")).toBeInTheDocument();
+        expect(screen.queryByText("Translating…")).not.toBeInTheDocument();
+    });
+
+    it("never asks to translate an English report", async () => {
+        vi.mocked(fetchSymptomReport).mockResolvedValue({ ...base, locale: "en-US" });
+        render(<SymptomReportPanel patientId="patient-1" reportId="report-1" onClose={vi.fn()} />);
+        await screen.findByText("Severity (1–10)");
+        expect(translateSymptomReport).not.toHaveBeenCalled();
+        expect(screen.queryByText(/Translat/)).not.toBeInTheDocument();
+    });
+
+    it("translates the card summary only when it is opened, and never an English one", async () => {
+        vi.mocked(translateSymptomReport).mockResolvedValue({
+            report_id: "report-1",
+            items: [{ key: "summary", status: "translated", translation: "What happened? My head hurts", model_id: null }],
+        });
+        const { container } = render(<ConfirmedSummary patientId="patient-1" reportId="report-1" summary="¿Qué pasó? Me duele la cabeza" />);
+        expect(translateSymptomReport).not.toHaveBeenCalled();
+        const details = container.querySelector("details")!;
+        details.open = true;
+        fireEvent(details, new Event("toggle"));
+        await screen.findByText("What happened? My head hurts");
+        expect(screen.getByText("¿Qué pasó? Me duele la cabeza")).toBeInTheDocument();
+        expect(screen.getByText("Translated from Spanish")).toBeInTheDocument();
+
+        vi.mocked(translateSymptomReport).mockClear();
+        const english = render(<ConfirmedSummary patientId="patient-1" reportId="report-2" summary="What happened? My head hurts" />);
+        const closed = english.container.querySelector("details")!;
+        closed.open = true;
+        fireEvent(closed, new Event("toggle"));
+        expect(translateSymptomReport).not.toHaveBeenCalled();
     });
 });
