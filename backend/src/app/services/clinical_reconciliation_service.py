@@ -8,6 +8,7 @@ clinical truth and records the append-only reconciliation event.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
@@ -19,6 +20,77 @@ from app.services.care_team_access import PatientAccess
 from app.services.clinician_record_gate import ClinicianRecordGate
 from app.services.external_patient_binding_service import ExternalPatientBindingService
 from app.services.smart_launch_service import SmartLaunchService
+
+# Typed chart columns accept only these values. Extracted text such as "by mouth" is mapped
+# to the column's value; anything unrecognised becomes "other" rather than a guessed route.
+_ROUTE_ALIASES = {
+    "oral": (
+        "oral",
+        "orally",
+        "by mouth",
+        "mouth",
+        "po",
+        "p.o.",
+        "per os",
+        "via oral",
+        "vía oral",
+        "por vía oral",
+        "por la boca",
+        "por boca",
+    ),
+    "topical": (
+        "topical",
+        "topically",
+        "on the skin",
+        "to the skin",
+        "cutaneous",
+        "tópica",
+        "tópico",
+    ),
+    "iv": ("iv", "i.v.", "intravenous", "intravenously"),
+    "im": ("im", "i.m.", "intramuscular", "intramuscularly"),
+    "subcutaneous": (
+        "subcutaneous",
+        "subcutaneously",
+        "subq",
+        "sub-q",
+        "sc",
+        "sq",
+        "under the skin",
+    ),
+    "inhaled": ("inhaled", "inhalation", "by inhalation", "inhaler", "inhalada", "inhalado"),
+}
+_ROUTES = {alias: route for route, aliases in _ROUTE_ALIASES.items() for alias in aliases}
+_ALLERGY_SEVERITIES = frozenset({"mild", "moderate", "severe"})
+
+
+def _route(value: Any) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = " ".join(value.strip().lower().replace(",", " ").split())
+    return _ROUTES.get(text, "other")
+
+
+def _severity(value: Any) -> str | None:
+    text = value.strip().lower() if isinstance(value, str) else None
+    return text if text in _ALLERGY_SEVERITIES else None
+
+
+def _iso_date(value: Any) -> str | None:
+    """A full calendar date only; partial dates such as a year are left for the clinician."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    for pattern in ("%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(text, pattern).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def _boolean(value: Any) -> bool | None:
+    return value if isinstance(value, bool) else None
 
 
 class ClinicalReconciliationService:
@@ -497,11 +569,11 @@ class ClinicalReconciliationService:
                 "rxcui": value.get("rxcui"),
                 "dosage": dosage,
                 "frequency": value.get("frequency"),
-                "route": value.get("route"),
-                "start_date": value.get("start_date"),
-                "end_date": value.get("end_date"),
+                "route": _route(value.get("route")),
+                "start_date": _iso_date(value.get("start_date")),
+                "end_date": _iso_date(value.get("end_date")),
                 "instructions": value.get("instructions"),
-                "is_active": value.get("is_active"),
+                "is_active": _boolean(value.get("is_active")),
             }
         elif fact_type == "condition":
             candidate = {
@@ -518,7 +590,7 @@ class ClinicalReconciliationService:
             candidate = {
                 "allergen": value.get("allergen"),
                 "reaction": reaction,
-                "severity": value.get("severity"),
+                "severity": _severity(value.get("severity")),
             }
         else:
             return {}
