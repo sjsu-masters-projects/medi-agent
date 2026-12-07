@@ -143,6 +143,14 @@ def normalize_supported_frequency(frequency: str) -> str:
     return value
 
 
+def is_as_needed(frequency: str) -> bool:
+    """True for an as-needed (PRN) frequency, in English or the supported Spanish wording."""
+    value = normalize_supported_frequency(frequency)
+    return (
+        "as needed" in value or "segun sea necesario" in value or bool(re.search(r"\bprn\b", value))
+    )
+
+
 def infer_frequency_guidance(frequency: str) -> dict[str, Any]:
     """Infer scheduling guidance from a human-readable regimen frequency."""
     value = normalize_supported_frequency(frequency)
@@ -153,7 +161,7 @@ def infer_frequency_guidance(frequency: str) -> dict[str, Any]:
             "recommended_days_per_week": None,
             "guidance_text": "Ask your care team to clarify the frequency before setting routine reminders.",
         }
-    if "as needed" in value or "segun sea necesario" in value or re.search(r"\bprn\b", value):
+    if is_as_needed(frequency):
         return {
             "supports_automatic_reminders": False,
             "recommended_times_per_day": 0,

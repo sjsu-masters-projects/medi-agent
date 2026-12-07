@@ -431,6 +431,78 @@ describe("TodayPage", () => {
         expect(screen.getByRole("textbox")).toHaveValue("Synthetic QA barrier");
     });
 
+    describe("As needed section", () => {
+        const daily = { id: "daily", targetId: "daily", type: FeedTaskType.MEDICATION, name: "Metformin 500 mg", frequency: "Twice daily", status: FeedTaskStatus.PENDING } as FeedTask;
+        const prn = { id: "medication:prn:unscheduled", targetId: "prn", type: FeedTaskType.MEDICATION, name: "Acetaminophen 500 mg", frequency: "Every 6 hours as needed for pain", asNeeded: true, status: FeedTaskStatus.PENDING, provider: { name: "Dr. Rivera" } } as FeedTask;
+
+        it("lists an as-needed task apart: not Next up, not in the schedule, not counted", () => {
+            mockFeedData({ tasks: [prn, daily], summary: { completed: 0, total: 2 } });
+            render(<TodayPage />);
+            const nextUp = screen.getByRole("article", { name: "Next up" });
+            expect(within(nextUp).getByText("Metformin 500 mg")).toBeInTheDocument();
+            expect(screen.getByText("0 of 1 tasks completed")).toBeInTheDocument();
+            const section = screen.getByRole("region", { name: "As needed" });
+            expect(within(section).getByText("Acetaminophen 500 mg")).toBeInTheDocument();
+            expect(within(section).getByText("Every 6 hours as needed for pain")).toBeInTheDocument();
+            expect(within(section).getByText("Prescribed by Dr. Rivera")).toBeInTheDocument();
+            expect(within(section).getByText("Take only when you need it. These don't count toward today's tasks.")).toBeInTheDocument();
+            expect(within(section).queryByText("I couldn't do this")).not.toBeInTheDocument();
+            expect(screen.getAllByText("Acetaminophen 500 mg")).toHaveLength(1);
+        });
+
+        it("Log a dose uses the same logging function as Mark as Taken, with the as-needed task", async () => {
+            markComplete.mockResolvedValue(true);
+            mockFeedData({ tasks: [prn], summary: { completed: 0, total: 1 } });
+            render(<TodayPage />);
+            expect(screen.queryByRole("article", { name: "Next up" })).not.toBeInTheDocument();
+            fireEvent.click(within(screen.getByRole("region", { name: "As needed" })).getByRole("button", { name: "Log a dose" }));
+            await waitFor(() => expect(markComplete).toHaveBeenCalledOnce());
+            expect(markComplete).toHaveBeenCalledWith(prn);
+        });
+
+        it("shows only Log a dose in the details sheet", async () => {
+            mockFeedData({ tasks: [prn], summary: { completed: 0, total: 1 } });
+            render(<TodayPage />);
+            fireEvent.click(screen.getByRole("button", { name: "Care plan details: Acetaminophen 500 mg" }));
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).getByRole("button", { name: "Log a dose" })).toBeInTheDocument();
+            expect(within(dialog).queryByRole("button", { name: "Mark as Taken" })).not.toBeInTheDocument();
+            expect(within(dialog).queryByRole("button", { name: "I couldn't do this" })).not.toBeInTheDocument();
+        });
+
+        it("shows the last logged time in the saved time zone and keeps the button", () => {
+            usePatientProfile.mockReturnValue({ preferredLanguage: "en-US", timezone: "America/Los_Angeles" });
+            mockFeedData({ tasks: [{ ...prn, status: FeedTaskStatus.COMPLETED, completedAt: "2026-10-10T16:30:00Z" }], summary: { completed: 1, total: 1 } });
+            render(<TodayPage />);
+            const section = screen.getByRole("region", { name: "As needed" });
+            expect(within(section).getByText("Last logged at 9:30 AM")).toBeInTheDocument();
+            expect(within(section).getByRole("button", { name: "Log a dose" })).toBeEnabled();
+            expect(screen.queryByText(/tasks completed/)).not.toBeInTheDocument();
+            expect(screen.queryByRole("article", { name: "Next up" })).not.toBeInTheDocument();
+            expect(screen.getByText("Nothing scheduled")).toBeInTheDocument();
+        });
+
+        it("renders no section without as-needed tasks, and treats an as-needed activity the same", () => {
+            mockFeedData({ tasks: [daily], summary: { completed: 0, total: 1 } });
+            const first = render(<TodayPage />);
+            expect(screen.queryByRole("region", { name: "As needed" })).not.toBeInTheDocument();
+            first.unmount();
+            mockFeedData({ tasks: [{ ...prn, type: FeedTaskType.OBLIGATION, provider: undefined }], summary: { completed: 0, total: 1 } });
+            render(<TodayPage />);
+            expect(within(screen.getByRole("region", { name: "As needed" })).getByRole("button", { name: "Log a dose" })).toBeInTheDocument();
+        });
+
+        it("renders the Spanish labels", () => {
+            usePatientProfile.mockReturnValue({ preferredLanguage: "es-MX", timezone: "America/Los_Angeles" });
+            mockFeedData({ tasks: [{ ...prn, status: FeedTaskStatus.COMPLETED, completedAt: "2026-10-10T16:30:00Z" }], summary: { completed: 1, total: 1 } });
+            render(<TodayPage />);
+            const section = screen.getByRole("region", { name: "Según sea necesario" });
+            expect(within(section).getByText("Tómalo solo cuando lo necesites. No cuenta para las actividades de hoy.")).toBeInTheDocument();
+            expect(within(section).getByRole("button", { name: "Registrar una dosis" })).toBeInTheDocument();
+            expect(within(section).getByText(/Último registro a las 9:30/)).toBeInTheDocument();
+        });
+    });
+
     describe("ADR follow-up entry row", () => {
         it("is absent when no request is pending or the count has not loaded", () => {
             mockFeedData();

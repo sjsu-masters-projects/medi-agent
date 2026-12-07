@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { getTodayCopy, getTodayErrorMessage, type TodayCopy } from "@/content/today-copy";
 import { useInitialPatientLocale } from "@/contexts/patient-locale-context";
 import { resolveVisitsTimezone } from "@/content/visits-copy";
-import { TodayTaskContent, TodayTaskRow } from "@/components/features/today-presentation";
+import { AsNeededRow, TodayTaskContent, TodayTaskRow } from "@/components/features/today-presentation";
 import { Icon } from "@/components/ui/icons";
 import { IconTile } from "@/components/ui/list";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -126,10 +126,17 @@ export default function TodayPage() {
 
     const displayName = profile?.firstName ?? "";
     const avatarInitial = displayName.charAt(0).toUpperCase() || "?";
-    const completedLabel = copy.completed(summary.completed, summary.total || tasks.length);
+    // As-needed medicines are not daily tasks: they never count toward "x of y" or the progress bar.
+    const asNeededAll = tasks.filter((task) => task.asNeeded);
+    const dailyTasks = tasks.filter((task) => !task.asNeeded);
+    const completedLabel = asNeededAll.length === 0
+        ? copy.completed(summary.completed, summary.total || tasks.length)
+        : copy.completed(dailyTasks.filter((task) => task.status === FeedTaskStatus.COMPLETED).length, dailyTasks.length);
     // Keep feed order and the existing eligibility rules; the hero is only a presentation choice.
     const filterAvailable = showOwner && careTeamFilter !== "all" && careTeamFilters.some((option) => (option.care_team_id ?? "unowned") === careTeamFilter);
-    const visibleTasks = filterAvailable ? tasks.filter((task) => taskMatchesFilter(task, careTeamFilter)) : tasks;
+    const filteredTasks = filterAvailable ? tasks.filter((task) => taskMatchesFilter(task, careTeamFilter)) : tasks;
+    const visibleTasks = filteredTasks.filter((task) => !task.asNeeded);
+    const asNeededTasks = filteredTasks.filter((task) => task.asNeeded);
     const nextTask = completion?.task ?? visibleTasks.find((task) => {
         const status = mapTaskStatus(task, now);
         return status === "active" || status === "missed";
@@ -157,6 +164,26 @@ export default function TodayPage() {
             if (mounted.current) setCompletion(null);
             inFlight.current = false;
         }
+    }
+
+    // One explicit write through the same markComplete path; no hero animation, no retry.
+    async function logDose(task: FeedTask) {
+        if (inFlight.current || submitting) return;
+        inFlight.current = true;
+        try {
+            await markComplete(task);
+        } catch {
+            // The existing hook owns save errors.
+        } finally {
+            inFlight.current = false;
+        }
+    }
+
+    function lastLoggedLabel(task: FeedTask) {
+        if (task.status !== FeedTaskStatus.COMPLETED || !task.completedAt) return undefined;
+        const at = new Date(task.completedAt);
+        if (!Number.isFinite(at.getTime())) return undefined;
+        return copy.lastLogged(at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", timeZone: timezone }));
     }
 
     function openBarrier(task: FeedTask) {
@@ -207,15 +234,15 @@ export default function TodayPage() {
 
             <section aria-label={copy.progress} className="px-[22px] pt-4">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
-                    <p className="font-medium text-ink-2">{completedLabel}</p>
+                    {dailyTasks.length === 0 && asNeededAll.length > 0 ? null : <p className="font-medium text-ink-2">{completedLabel}</p>}
                     {adherenceStats.currentStreakDays > 0 ? <p className="inline-flex items-center gap-1 text-brand-ink"><span aria-hidden="true" className="h-1 w-1 rounded-full bg-brand" />{copy.streak(adherenceStats.currentStreakDays)}</p> : null}
                     <div className="ml-auto flex items-center gap-1">
                         {nextReminder ? <p>{spanish ? "Próximo recordatorio" : "Next reminder"} <span className="font-mono text-ink-2">{formatTimeLabel(locale, copy, nextReminder.scheduledTime)}</span></p> : null}
                         <button type="button" aria-label={copy.progressHelp} onClick={() => setProgressOpen(true)} className="-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:text-ink"><Icon name="info" className="h-[18px] w-[18px]" /></button>
                     </div>
                 </div>
-                <div className="grid gap-[5px]" style={{ gridTemplateColumns: `repeat(${Math.max(tasks.length, 1)}, minmax(0, 1fr))` }} aria-hidden="true" data-testid="today-progress-segments">
-                    {tasks.map((task) => <span key={task.id} data-status={task.status} className="h-1.5 overflow-hidden rounded-[3px] bg-idle-seg">
+                <div className="grid gap-[5px]" style={{ gridTemplateColumns: `repeat(${Math.max(dailyTasks.length, 1)}, minmax(0, 1fr))` }} aria-hidden="true" data-testid="today-progress-segments">
+                    {dailyTasks.map((task) => <span key={task.id} data-status={task.status} className="h-1.5 overflow-hidden rounded-[3px] bg-idle-seg">
                         <span className={`block h-full rounded-[3px] transition-[width] duration-[240ms] ease-[cubic-bezier(.2,.8,.2,1)] ${segmentClass(task.status)}`} style={{ width: task.status === FeedTaskStatus.COMPLETED || task.status === FeedTaskStatus.MISSED || task.status === FeedTaskStatus.SKIPPED ? "100%" : "0%" }} />
                     </span>)}
                 </div>
@@ -226,12 +253,12 @@ export default function TodayPage() {
                 <div className="px-4 empty:hidden"><ADRFollowUpEntryRow locale={locale} /></div>
                 {showOwner && careTeamFilters.length > 0 ? <CareTeamFilterChips filters={careTeamFilters} value={filterAvailable ? careTeamFilter : "all"} onChange={setCareTeamFilter} locale={locale} /> : null}
                 {contactClinic ? <ContactClinicCard locale={locale} /> : null}
-                {tasks.length > 0 && visibleTasks.length === 0 ? <div className="mx-4 flex flex-wrap items-center gap-3 rounded-[22px] bg-surface p-4 text-[15px] text-ink-2"><p role="status" className="min-w-0 flex-1">{careCopy.filterEmpty}</p><button type="button" onClick={() => setCareTeamFilter("all")} className="ma-press min-h-11 rounded-[14px] bg-surface-2 px-4 text-sm font-semibold text-ink-2 hover:bg-line-strong">{careCopy.filterEmptyAction}</button></div> : null}
+                {tasks.length > 0 && filteredTasks.length === 0 ? <div className="mx-4 flex flex-wrap items-center gap-3 rounded-[22px] bg-surface p-4 text-[15px] text-ink-2"><p role="status" className="min-w-0 flex-1">{careCopy.filterEmpty}</p><button type="button" onClick={() => setCareTeamFilter("all")} className="ma-press min-h-11 rounded-[14px] bg-surface-2 px-4 text-sm font-semibold text-ink-2 hover:bg-line-strong">{careCopy.filterEmptyAction}</button></div> : null}
                 {activityId && !loading && !error && !exactActivity && matchingActivities.length === 0 && <p role="alert" className="mx-4 rounded-2xl bg-danger-tint p-3 text-sm text-danger-ink">{spanish ? "Esta actividad no está disponible hoy. Actualiza tus actividades." : "This activity is unavailable today. Refresh your activities."}</p>}
                 {remainingTasks.length === 0 ? <h2 className="sr-only">{copy.schedule}</h2> : null}
                 {actionError && !barrierTask ? <p role="alert" className="mx-4 flex items-start gap-2.5 rounded-2xl bg-danger-tint p-3.5 text-sm text-danger-ink"><Icon name="alert" className="h-5 w-5 shrink-0" />{actionError}</p> : null}
                 {error ? <div className="mx-4"><ErrorState description={getTodayErrorMessage(error, locale)} action={<button className="ma-press min-h-11 rounded-[14px] bg-surface-2 px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-line-strong" onClick={refreshFeed} type="button">{copy.retry}</button>} title={tasks.length > 0 ? copy.stale : copy.loadError} /></div> : null}
-                {!error && tasks.length === 0 ? <div className="mx-4 rounded-[22px] bg-surface"><EmptyState description={copy.emptyDetail} icon={<Icon name="cal" />} title={copy.empty} /></div> : null}
+                {!error && dailyTasks.length === 0 ? <div className="mx-4 rounded-[22px] bg-surface"><EmptyState description={copy.emptyDetail} icon={<Icon name="cal" />} title={copy.empty} /></div> : null}
                 {nextTask ? <article aria-label={nextUpLabel} data-completion-phase={completion?.phase ?? "idle"} className={`mx-4 rounded-[28px] bg-surface p-5 shadow-[var(--shadow-raised)] ${completion?.phase === "leaving" ? "ma-leave" : "ma-enter-spring"}`} key={nextTask.id}>
                     <TodayTaskContent task={nextTask} copy={copy} eyebrow={nextUpLabel} status={mapTaskStatus(nextTask, now)} timeLabel={formatTimeLabel(locale, copy, nextTask.scheduledTime, nextTask.requiresScheduleConfiguration)} disabled={disabled} onComplete={() => void complete(nextTask)} onBarrier={() => openBarrier(nextTask)} hero phase={completion?.phase} showOwner={showOwner} />
                     <button type="button" onClick={() => setDetailsId(nextTask.id)} className="mt-3 -mb-1 flex min-h-11 w-full items-center justify-center gap-1 rounded-xl text-sm font-medium text-brand hover:bg-brand-tint/50">{copy.details}<Icon name="chevron" className="h-4 w-4" /></button>
@@ -240,6 +267,13 @@ export default function TodayPage() {
                     <h2 className="px-[22px] pb-2 text-[15px] font-semibold text-ink">{copy.schedule}</h2>
                     <ul className="mx-4 overflow-hidden rounded-[22px] bg-surface [&>li+li]:border-t [&>li+li]:border-line">
                         {remainingTasks.map((task) => <TodayTaskRow key={task.id} task={task} copy={copy} status={mapTaskStatus(task, now)} timeLabel={formatTimeLabel(locale, copy, task.scheduledTime, task.requiresScheduleConfiguration)} disabled={disabled} onDetails={() => setDetailsId(task.id)} onComplete={() => void complete(task)} showOwner={showOwner} />)}
+                    </ul>
+                </section> : null}
+                {asNeededTasks.length > 0 ? <section aria-label={copy.asNeeded}>
+                    <h2 className="px-[22px] text-[15px] font-semibold text-ink">{copy.asNeeded}</h2>
+                    <p className="px-[22px] pb-2 text-[13px] text-muted">{copy.asNeededHelp}</p>
+                    <ul className="mx-4 overflow-hidden rounded-[22px] bg-surface [&>li+li]:border-t [&>li+li]:border-line">
+                        {asNeededTasks.map((task) => <AsNeededRow key={task.id} task={task} copy={copy} disabled={disabled} onDetails={() => setDetailsId(task.id)} onLog={() => void logDose(task)} lastLogged={lastLoggedLabel(task)} showOwner={showOwner} />)}
                     </ul>
                 </section> : null}
                 <div className="px-4">
@@ -254,10 +288,10 @@ export default function TodayPage() {
             <Modal closeLabel={copy.close} onClose={() => setProgressOpen(false)} open={progressOpen} title={copy.progressHelp}><p className="text-[15px] leading-relaxed text-ink-2">{copy.progressDetail}</p></Modal>
             <Modal closeLabel={copy.close} onClose={() => setPlanOpen(false)} open={planOpen} title={copy.details}>{planOpen && <ApprovedPlanDetails locale={locale} />}</Modal>
             <Modal closeLabel={copy.close} onClose={() => setActivityGroupId(null)} open={Boolean(activityGroupId && tasks.some((task) => task.targetId === activityGroupId))} title={copy.details}>
-                <div className="space-y-6">{tasks.filter((task) => task.targetId === activityGroupId).map((task) => <TodayTaskContent key={task.id} task={task} copy={copy} status={mapTaskStatus(task, now)} timeLabel={formatTimeLabel(locale, copy, task.scheduledTime, task.requiresScheduleConfiguration)} disabled={disabled} onComplete={() => { setActivityGroupId(null); void complete(task); }} onBarrier={() => { setActivityGroupId(null); openBarrier(task); }} showOwner={showOwner} />)}</div>
+                <div className="space-y-6">{tasks.filter((task) => task.targetId === activityGroupId).map((task) => <TodayTaskContent key={task.id} task={task} copy={copy} status={mapTaskStatus(task, now)} timeLabel={formatTimeLabel(locale, copy, task.scheduledTime, task.requiresScheduleConfiguration)} disabled={disabled} onComplete={() => { if (task.asNeeded) { void logDose(task); return; } setActivityGroupId(null); void complete(task); }} onBarrier={() => { setActivityGroupId(null); openBarrier(task); }} showOwner={showOwner} lastLogged={lastLoggedLabel(task)} />)}</div>
             </Modal>
             <Modal closeLabel={copy.close} onClose={() => setDetailsId(null)} open={Boolean(detailTask)} title={copy.details}>
-                {detailTask ? <TodayTaskContent task={detailTask} copy={copy} status={mapTaskStatus(detailTask, now)} timeLabel={formatTimeLabel(locale, copy, detailTask.scheduledTime, detailTask.requiresScheduleConfiguration)} disabled={disabled} onComplete={() => { setDetailsId(null); void complete(detailTask); }} onBarrier={() => openBarrier(detailTask)} showOwner={showOwner} /> : null}
+                {detailTask ? <TodayTaskContent task={detailTask} copy={copy} status={mapTaskStatus(detailTask, now)} timeLabel={formatTimeLabel(locale, copy, detailTask.scheduledTime, detailTask.requiresScheduleConfiguration)} disabled={disabled} onComplete={() => { if (detailTask.asNeeded) { void logDose(detailTask); return; } setDetailsId(null); void complete(detailTask); }} onBarrier={() => openBarrier(detailTask)} showOwner={showOwner} lastLogged={lastLoggedLabel(detailTask)} /> : null}
             </Modal>
             <Modal
                 closeLabel={copy.close}

@@ -222,3 +222,28 @@ def test_a_named_time_of_day_is_a_once_daily_routine(frequency, canonical):
 )
 def test_time_of_day_phrases_that_are_not_once_daily_stay_unclear(frequency):
     assert infer_frequency_guidance(frequency)["supports_automatic_reminders"] is False
+
+
+@pytest.mark.parametrize(
+    "frequency",
+    [
+        "Every 6 hours as needed for pain",
+        "PRN",
+        "take prn",
+        "Según sea necesario",
+        "segun sea necesario",
+    ],
+)
+def test_is_as_needed_true(frequency):
+    from app.services.reminder_schedule_service import is_as_needed
+
+    assert is_as_needed(frequency) is True
+
+
+@pytest.mark.parametrize(
+    "frequency", ["", "twice daily", "Dos veces al día", "every 8 hours", "improved"]
+)
+def test_is_as_needed_false(frequency):
+    from app.services.reminder_schedule_service import is_as_needed
+
+    assert is_as_needed(frequency) is False
