@@ -165,6 +165,8 @@ patient question.
    (reopening makes no new model call), remove it; a reviewed document must refuse.
 3. As the assigned clinician choose Keep existing on a candidate: one audit row, approved
    medicines and reminders unchanged. Download the FHIR file and re-import: pending only.
+   The downloaded file must start with `{` (a Bundle), not with a quote mark: the portal reads
+   any `application/*+json` response as JSON.
 4. Run a SMART sandbox launch; standalone must reach the sandbox patient login.
 5. `cd backend && PYTHONPATH=src python -m pytest tests -k "fhir or smart or reconcil
    or document or timeline or medication_confirmation" -q`; `npm run test` per portal.

@@ -250,7 +250,9 @@ class ApiClient {
         }
 
         const contentType = response.headers.get("content-type") || "";
-        if (!contentType.includes("application/json")) {
+        // `application/json` and any structured-syntax JSON type, such as the
+        // `application/fhir+json` record export. Anything else stays raw text.
+        if (!/application\/(?:[\w.!#$&^-]+\+)?json/i.test(contentType)) {
             return (await response.text()) as T;
         }
 
